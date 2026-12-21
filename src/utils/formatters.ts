@@ -52,37 +52,43 @@ export const ORDER_STATUS_META: Record<
 > = {
   pending_payment: {
     label: 'در انتظار پرداخت',
-    badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
+    badgeClass:
+      'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700',
     dotClass: 'bg-slate-400',
     stepIndex: 0,
   },
   paid: {
     label: 'ثبت و پرداخت شده',
-    badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    badgeClass:
+      'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800',
     dotClass: 'bg-emerald-500',
     stepIndex: 1,
   },
   preparing: {
     label: 'در حال آماده‌سازی',
-    badgeClass: 'bg-amber-50 text-amber-700 border-amber-200',
+    badgeClass:
+      'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800',
     dotClass: 'bg-amber-500',
     stepIndex: 2,
   },
   shipped: {
     label: 'تحویل به پیک / پست',
-    badgeClass: 'bg-sky-50 text-sky-700 border-sky-200',
+    badgeClass:
+      'bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800',
     dotClass: 'bg-sky-500',
     stepIndex: 3,
   },
   delivered: {
     label: 'تحویل شده',
-    badgeClass: 'bg-teal-50 text-teal-800 border-teal-200',
-    dotClass: 'bg-teal-600',
+    badgeClass:
+      'bg-teal-50 dark:bg-teal-950/60 text-teal-800 dark:text-teal-300 border-teal-200 dark:border-teal-800',
+    dotClass: 'bg-teal-500',
     stepIndex: 4,
   },
   canceled: {
     label: 'لغو شده',
-    badgeClass: 'bg-rose-50 text-rose-700 border-rose-200',
+    badgeClass:
+      'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800',
     dotClass: 'bg-rose-500',
     stepIndex: -1,
   },
@@ -94,19 +100,23 @@ export const PRESCRIPTION_STATUS_META: Record<
 > = {
   pending_review: {
     label: 'در انتظار بررسی داروساز',
-    badgeClass: 'bg-amber-50 text-amber-700 border-amber-200',
+    badgeClass:
+      'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800',
   },
   pricing: {
     label: 'در حال استعلام بیمه و قیمت‌گذاری',
-    badgeClass: 'bg-sky-50 text-sky-700 border-sky-200',
+    badgeClass:
+      'bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800',
   },
   approved: {
     label: 'تایید و آماده ارسال',
-    badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    badgeClass:
+      'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800',
   },
   rejected: {
     label: 'نیاز به اصلاح / رد شده',
-    badgeClass: 'bg-rose-50 text-rose-700 border-rose-200',
+    badgeClass:
+      'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800',
   },
 };
 

@@ -3,6 +3,16 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      try {
+        var meta = document.querySelector('meta[name="color-scheme"]');
+        var saved = localStorage.getItem('color-scheme');
+        if (meta && (saved === 'light' || saved === 'dark')) {
+          meta.content = saved;
+        }
+      } catch (e) {}
+    </script>
     <title>دارومارکت | داروخانه آنلاین سلامت، مکمل و محصولات مراقبتی</title>
     <meta name="description" content="دارومارکت؛ داروخانه آنلاین رسمی جهت خرید مکمل‌های غذایی و ورزشی، محصولات مراقبت پوست و مو، تجهیزات پزشکی خانگی و ثبت آنلاین نسخه پزشک با تضمین اصالت IRC" />
     <meta property="og:title" content="دارومارکت | داروخانه آنلاین سلامت" />
@@ -13,7 +23,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
   </head>
-  <body class="bg-slate-50 text-slate-900 antialiased selection:bg-teal-600 selection:text-white">
+  <body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 antialiased selection:bg-teal-600 selection:text-white transition-colors duration-200">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

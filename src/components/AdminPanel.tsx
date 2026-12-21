@@ -30,13 +30,14 @@ import {
   Download,
   RotateCcw,
   ArrowUpRight,
-  Sparkles,
   Link2,
   ChevronLeft,
-  Phone,
   MapPin,
   CreditCard,
   ShieldCheck,
+  Sun,
+  Moon,
+  Monitor,
 } from 'lucide-react';
 import {
   Product,
@@ -61,6 +62,7 @@ import {
 } from '../utils/formatters';
 import { SHIPPING_METHODS } from '../data/mockData';
 import { compressImageFile } from '../utils/imageUpload';
+import { ThemePreference } from '../utils/theme';
 import { ModalDialog } from './ModalDialog';
 
 interface AdminPanelProps {
@@ -88,6 +90,8 @@ interface AdminPanelProps {
   onDeleteCoupon: (couponId: string) => void;
   settings: StoreSettings;
   onUpdateSettings: (settings: StoreSettings) => void;
+  themePreference: ThemePreference;
+  onChangeThemePreference: (pref: ThemePreference) => void;
   onImportBackup: (data: {
     products?: Product[];
     orders?: Order[];
@@ -139,6 +143,9 @@ const EMPTY_PRODUCT_FORM: Omit<Product, 'id' | 'slug'> = {
   isActive: true,
 };
 
+const INPUT_CLASS =
+  'w-full bg-slate-50 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-xl p-2.5 focus:outline-none focus:border-teal-500 transition-colors';
+
 export const AdminPanel: React.FC<AdminPanelProps> = ({
   products,
   onAddProduct,
@@ -158,6 +165,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   onDeleteCoupon,
   settings,
   onUpdateSettings,
+  themePreference,
+  onChangeThemePreference,
   onImportBackup,
   onResetDemoData,
   onSwitchToStore,
@@ -167,7 +176,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   // Products Filter & Sort State
   const [productSearch, setProductSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
-  const [stockFilter, setStockFilter] = useState<'all' | 'low' | 'out' | 'discounted' | 'hidden'>('all');
+  const [stockFilter, setStockFilter] = useState<'all' | 'low' | 'out' | 'discounted' | 'hidden'>(
+    'all'
+  );
 
   // Product Add/Edit Modal State
   const [isProductModalOpen, setIsProductModalOpen] = useState(false);
@@ -232,7 +243,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     [orders]
   );
   const pendingRxCount = useMemo(
-    () => prescriptions.filter((p) => p.status === 'pending_review' || p.status === 'pricing').length,
+    () =>
+      prescriptions.filter((p) => p.status === 'pending_review' || p.status === 'pricing').length,
     [prescriptions]
   );
   const lowStockProducts = useMemo(() => products.filter((p) => p.stock < 10), [products]);
@@ -241,7 +253,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     [reviews]
   );
 
-  // Category revenue / product count breakdown
+  // Category breakdown
   const categoryStats = useMemo(() => {
     const map = new Map<ProductCategory, { count: number; stock: number }>();
     (Object.keys(CATEGORY_LABELS) as ProductCategory[]).forEach((cat) => {
@@ -300,19 +312,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     });
   }, [orders, orderSearch, orderStatusFilter]);
 
-  // Selected Order
   const selectedOrder = useMemo(
     () => orders.find((o) => o.id === selectedOrderId) || null,
     [orders, selectedOrderId]
   );
 
-  // Selected Prescription
   const selectedPrescription = useMemo(
     () => prescriptions.find((p) => p.id === selectedPrescriptionId) || null,
     [prescriptions, selectedPrescriptionId]
   );
 
-  // Customers aggregated from orders
   const customers = useMemo(() => {
     const byPhone = new Map<
       string,
@@ -350,7 +359,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     return Array.from(byPhone.values()).sort((a, b) => b.totalSpent - a.totalSpent);
   }, [orders]);
 
-  // Open Product Modal for Create
   const openCreateProductModal = () => {
     setEditingProductId(null);
     setProductForm({
@@ -364,10 +372,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     setIsProductModalOpen(true);
   };
 
-  // Open Product Modal for Edit
   const openEditProductModal = (prod: Product) => {
     setEditingProductId(prod.id);
-    const gallery = prod.images && prod.images.length > 0 ? prod.images : prod.image ? [prod.image] : [];
+    const gallery =
+      prod.images && prod.images.length > 0 ? prod.images : prod.image ? [prod.image] : [];
     setProductForm({
       name: prod.name,
       englishName: prod.englishName,
@@ -402,7 +410,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     setIsProductModalOpen(true);
   };
 
-  // Duplicate Product
   const handleDuplicateProduct = (prod: Product) => {
     const copy: Product = {
       ...prod,
@@ -414,7 +421,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     onAddProduct(copy);
   };
 
-  // Image file upload handler (supports multiple files & drag-and-drop)
   const handleFilesSelected = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
     setImageUploadError(null);
@@ -426,7 +432,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         uploadedUrls.push(dataUrl);
       }
       setProductForm((prev) => {
-        const currentGallery = prev.images && prev.images.length > 0 ? [...prev.images] : prev.image ? [prev.image] : [];
+        const currentGallery =
+          prev.images && prev.images.length > 0
+            ? [...prev.images]
+            : prev.image
+            ? [prev.image]
+            : [];
         const merged = [...currentGallery, ...uploadedUrls];
         return {
           ...prev,
@@ -448,8 +459,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     const trimmed = imageUrlInput.trim();
     if (!trimmed) return;
     setProductForm((prev) => {
-      const currentGallery = prev.images && prev.images.length > 0 ? [...prev.images] : prev.image ? [prev.image] : [];
-      const merged = currentGallery.includes(trimmed) ? currentGallery : [...currentGallery, trimmed];
+      const currentGallery =
+        prev.images && prev.images.length > 0
+          ? [...prev.images]
+          : prev.image
+          ? [prev.image]
+          : [];
+      const merged = currentGallery.includes(trimmed)
+        ? currentGallery
+        : [...currentGallery, trimmed];
       return {
         ...prev,
         image: prev.image || trimmed,
@@ -517,7 +535,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         : ['ترکیبات استاندارد دارویی'];
 
     const normalizedDiscount =
-      productForm.discountPrice && productForm.discountPrice > 0 && productForm.discountPrice < productForm.price
+      productForm.discountPrice &&
+      productForm.discountPrice > 0 &&
+      productForm.discountPrice < productForm.price
         ? Number(productForm.discountPrice)
         : undefined;
 
@@ -525,7 +545,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       const existing = products.find((p) => p.id === editingProductId);
       const updated: Product = {
         id: editingProductId,
-        slug: existing?.slug || productForm.englishName.toLowerCase().replace(/\s+/g, '-') || `prod-${editingProductId}`,
+        slug:
+          existing?.slug ||
+          productForm.englishName.toLowerCase().replace(/\s+/g, '-') ||
+          `prod-${editingProductId}`,
         ...productForm,
         price: Number(productForm.price),
         discountPrice: normalizedDiscount,
@@ -568,7 +591,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     setIsProductModalOpen(false);
   };
 
-  // Open Order Detail Modal
   const openOrderModal = (order: Order) => {
     setSelectedOrderId(order.id);
     setOrderTrackingDraft(order.shippingTrackingCode || '');
@@ -583,9 +605,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     return null;
   };
 
-  // Export Orders CSV
   const handleExportOrdersCsv = () => {
-    const headers = ['OrderNumber', 'Date', 'Recipient', 'Phone', 'City', 'Status', 'TotalAmount', 'TrackingCode'];
+    const headers = [
+      'OrderNumber',
+      'Date',
+      'Recipient',
+      'Phone',
+      'City',
+      'Status',
+      'TotalAmount',
+      'TrackingCode',
+    ];
     const rows = filteredOrders.map((o) => [
       o.orderNumber,
       o.date,
@@ -606,7 +636,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     URL.revokeObjectURL(url);
   };
 
-  // Open Prescription Review Modal
   const openPrescriptionModal = (rx: PrescriptionRequest) => {
     setSelectedPrescriptionId(rx.id);
     setRxStatusDraft(rx.status);
@@ -615,7 +644,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     setIsRxImageZoomed(false);
   };
 
-  // Export Full Store JSON Backup
   const handleDownloadBackup = () => {
     const payload = {
       exportedAt: new Date().toISOString(),
@@ -654,62 +682,68 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     e.target.value = '';
   };
 
-  const navItems: { id: AdminTab; label: string; icon: React.ReactNode; badge?: number; badgeColor?: string }[] = [
+  const navItems: {
+    id: AdminTab;
+    label: string;
+    icon: React.ReactNode;
+    badge?: number;
+    badgeColor?: string;
+  }[] = [
     { id: 'dashboard', label: 'پیشخوان مدیریتی', icon: <LayoutDashboard className="w-4 h-4" /> },
     {
       id: 'products',
       label: 'داروها و انبار',
       icon: <Package className="w-4 h-4" />,
       badge: lowStockProducts.length > 0 ? lowStockProducts.length : undefined,
-      badgeColor: 'bg-rose-100 text-rose-700',
+      badgeColor: 'bg-rose-100 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300',
     },
     {
       id: 'orders',
       label: 'سفارش‌ها و ارسال',
       icon: <ShoppingBag className="w-4 h-4" />,
       badge: actionableOrdersCount > 0 ? actionableOrdersCount : undefined,
-      badgeColor: 'bg-amber-100 text-amber-800',
+      badgeColor: 'bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300',
     },
     {
       id: 'prescriptions',
       label: 'نسخه‌های پزشکی',
       icon: <FileText className="w-4 h-4" />,
       badge: pendingRxCount > 0 ? pendingRxCount : undefined,
-      badgeColor: 'bg-sky-100 text-sky-800',
+      badgeColor: 'bg-sky-100 dark:bg-sky-950/70 text-sky-800 dark:text-sky-300',
     },
     {
       id: 'reviews',
       label: 'نظرات و پرسش‌ها',
       icon: <MessageSquare className="w-4 h-4" />,
       badge: pendingReviewsCount > 0 ? pendingReviewsCount : undefined,
-      badgeColor: 'bg-purple-100 text-purple-800',
+      badgeColor: 'bg-purple-100 dark:bg-purple-950/70 text-purple-800 dark:text-purple-300',
     },
     { id: 'coupons', label: 'کدهای تخفیف', icon: <Tag className="w-4 h-4" /> },
     { id: 'customers', label: 'مشتریان داروخانه', icon: <Users className="w-4 h-4" /> },
-    { id: 'settings', label: 'تنظیمات و پشتیبان', icon: <Settings className="w-4 h-4" /> },
+    { id: 'settings', label: 'تنظیمات و ظاهر', icon: <Settings className="w-4 h-4" /> },
   ];
 
   const liveDiscountPercent = calculateDiscountPercent(productForm.price, productForm.discountPrice);
 
   return (
-    <div className="min-h-screen bg-slate-50" dir="rtl">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 transition-colors" dir="rtl">
       <div className="max-w-7xl mx-auto px-4 py-6 space-y-6">
-        {/* Clean Modern Admin Header Bar */}
-        <div className="bg-white rounded-2xl border border-slate-200/90 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4 shadow-2xs">
+        {/* Executive Gradient Admin Header */}
+        <div className="bg-gradient-to-l from-slate-900 via-teal-950 to-slate-900 rounded-3xl border border-teal-800/50 p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4 shadow-xl text-white">
           <div className="flex items-center gap-3.5">
-            <div className="w-11 h-11 rounded-xl bg-teal-600 text-white flex items-center justify-center shadow-sm">
+            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-teal-500 to-emerald-600 text-white flex items-center justify-center shadow-lg shadow-teal-500/25">
               <ShieldCheck className="w-6 h-6" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="text-base sm:text-lg font-extrabold text-slate-900">
-                  پنل مدیریت {settings.storeName}
+                <h1 className="text-base sm:text-xl font-black text-white">
+                  پنل جامع مدیریت {settings.storeName}
                 </h1>
-                <span className="text-[11px] bg-teal-50 text-teal-700 border border-teal-200 px-2 py-0.5 rounded-full font-semibold">
+                <span className="text-[11px] bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 px-2.5 py-0.5 rounded-full font-bold">
                   مسئول فنی فعال
                 </span>
               </div>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-xs text-teal-200/80 mt-0.5">
                 {settings.pharmacistName} · {settings.licenseNumber}
               </p>
             </div>
@@ -719,16 +753,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             <button
               type="button"
               onClick={openCreateProductModal}
-              className="bg-teal-600 hover:bg-teal-700 text-white px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
+              className="bg-gradient-to-l from-teal-500 to-emerald-500 hover:from-teal-400 hover:to-emerald-400 text-slate-950 px-4 py-2.5 rounded-xl text-xs font-black flex items-center gap-1.5 shadow-md shadow-teal-500/25 transition-all cursor-pointer"
             >
-              <Plus className="w-4 h-4" />
-              <span>افزودن محصول جدید</span>
+              <Plus className="w-4 h-4 stroke-[2.5]" />
+              <span>افزودن محصول و عکس جدید</span>
             </button>
 
             <button
               type="button"
               onClick={onSwitchToStore}
-              className="bg-slate-100 hover:bg-slate-200 text-slate-700 px-4 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="bg-white/10 hover:bg-white/20 border border-white/15 text-white px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               <span>مشاهده فروشگاه</span>
               <ArrowUpRight className="w-4 h-4" />
@@ -738,8 +772,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
         {/* Main Layout: Sidebar + Content */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Navigation Sidebar (Desktop) / Horizontal Pills (Mobile) */}
-          <aside className="lg:col-span-3 bg-white rounded-2xl border border-slate-200/90 p-2 sm:p-3 shadow-2xs lg:sticky lg:top-24">
+          {/* Navigation Sidebar */}
+          <aside className="lg:col-span-3 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/90 dark:border-slate-800 p-2.5 sm:p-3 shadow-sm lg:sticky lg:top-24">
             <nav
               aria-label="بخش‌های پنل مدیریت"
               className="flex lg:flex-col gap-1 overflow-x-auto no-scrollbar"
@@ -751,20 +785,24 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     key={item.id}
                     type="button"
                     onClick={() => setActiveTab(item.id)}
-                    className={`flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                    className={`flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl text-xs font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                       isActive
-                        ? 'bg-teal-50 text-teal-800 font-bold border border-teal-200/80'
-                        : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent'
+                        ? 'bg-gradient-to-l from-teal-600 to-emerald-600 text-white font-bold shadow-md shadow-teal-600/20'
+                        : 'text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
                     }`}
                   >
                     <span className="flex items-center gap-2.5">
-                      <span className={isActive ? 'text-teal-700' : 'text-slate-400'}>{item.icon}</span>
+                      <span className={isActive ? 'text-white' : 'text-teal-600 dark:text-teal-400'}>
+                        {item.icon}
+                      </span>
                       <span>{item.label}</span>
                     </span>
                     {item.badge !== undefined && (
                       <span
                         className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                          item.badgeColor || 'bg-slate-100 text-slate-700'
+                          isActive
+                            ? 'bg-white/20 text-white'
+                            : item.badgeColor || 'bg-slate-100 dark:bg-slate-800 text-slate-700'
                         }`}
                       >
                         {toPersianDigits(item.badge)}
@@ -783,17 +821,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               <div className="space-y-6">
                 {/* KPI Cards */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-                  <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs">
-                    <div className="flex items-center justify-between text-xs text-slate-500 mb-2">
+                  <div className="bg-white dark:bg-slate-900 p-4 rounded-3xl border border-slate-200/90 dark:border-slate-800 shadow-sm">
+                    <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-2.5">
                       <span>فروش خالص داروخانه</span>
-                      <span className="w-8 h-8 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center">
+                      <span className="w-9 h-9 rounded-2xl bg-gradient-to-br from-teal-500 to-emerald-600 text-white flex items-center justify-center shadow-sm shadow-teal-500/25">
                         <TrendingUp className="w-4 h-4" />
                       </span>
                     </div>
-                    <div className="text-base sm:text-lg font-black text-slate-900">
+                    <div className="text-base sm:text-lg font-black text-slate-900 dark:text-white">
                       {formatPrice(totalRevenue)}
                     </div>
-                    <div className="text-[11px] text-slate-500 mt-1">
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
                       میانگین هر سفارش: {formatPrice(avgOrderValue)}
                     </div>
                   </div>
@@ -804,18 +842,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       setOrderStatusFilter('all');
                       setActiveTab('orders');
                     }}
-                    className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs text-right hover:border-amber-300 transition-colors cursor-pointer"
+                    className="bg-white dark:bg-slate-900 p-4 rounded-3xl border border-slate-200/90 dark:border-slate-800 shadow-sm text-right hover:border-amber-400 dark:hover:border-amber-500 transition-colors cursor-pointer"
                   >
-                    <div className="flex items-center justify-between text-xs text-slate-500 mb-2">
+                    <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-2.5">
                       <span>سفارش‌های منتظر اقدام</span>
-                      <span className="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+                      <span className="w-9 h-9 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 text-white flex items-center justify-center shadow-sm shadow-amber-500/25">
                         <Clock className="w-4 h-4" />
                       </span>
                     </div>
-                    <div className="text-base sm:text-lg font-black text-slate-900">
+                    <div className="text-base sm:text-lg font-black text-slate-900 dark:text-white">
                       {toPersianDigits(actionableOrdersCount)} سفارش فعال
                     </div>
-                    <div className="text-[11px] text-amber-700 mt-1 font-medium">
+                    <div className="text-[11px] text-amber-600 dark:text-amber-400 mt-1 font-semibold">
                       کل سفارش‌ها: {toPersianDigits(orders.length)} فاکتور ←
                     </div>
                   </button>
@@ -823,18 +861,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   <button
                     type="button"
                     onClick={() => setActiveTab('prescriptions')}
-                    className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs text-right hover:border-sky-300 transition-colors cursor-pointer"
+                    className="bg-white dark:bg-slate-900 p-4 rounded-3xl border border-slate-200/90 dark:border-slate-800 shadow-sm text-right hover:border-sky-400 dark:hover:border-sky-500 transition-colors cursor-pointer"
                   >
-                    <div className="flex items-center justify-between text-xs text-slate-500 mb-2">
+                    <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-2.5">
                       <span>نسخه‌های منتظر بررسی</span>
-                      <span className="w-8 h-8 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center">
+                      <span className="w-9 h-9 rounded-2xl bg-gradient-to-br from-sky-500 to-cyan-600 text-white flex items-center justify-center shadow-sm shadow-sky-500/25">
                         <FileText className="w-4 h-4" />
                       </span>
                     </div>
-                    <div className="text-base sm:text-lg font-black text-slate-900">
+                    <div className="text-base sm:text-lg font-black text-slate-900 dark:text-white">
                       {toPersianDigits(pendingRxCount)} نسخه جدید
                     </div>
-                    <div className="text-[11px] text-sky-700 mt-1 font-medium">
+                    <div className="text-[11px] text-sky-600 dark:text-sky-400 mt-1 font-semibold">
                       بررسی و ثبت سهم بیمه ←
                     </div>
                   </button>
@@ -845,18 +883,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       setStockFilter('low');
                       setActiveTab('products');
                     }}
-                    className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs text-right hover:border-rose-300 transition-colors cursor-pointer"
+                    className="bg-white dark:bg-slate-900 p-4 rounded-3xl border border-slate-200/90 dark:border-slate-800 shadow-sm text-right hover:border-rose-400 dark:hover:border-rose-500 transition-colors cursor-pointer"
                   >
-                    <div className="flex items-center justify-between text-xs text-slate-500 mb-2">
+                    <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-2.5">
                       <span>کسری موجودی انبار</span>
-                      <span className="w-8 h-8 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
+                      <span className="w-9 h-9 rounded-2xl bg-gradient-to-br from-rose-500 to-pink-600 text-white flex items-center justify-center shadow-sm shadow-rose-500/25">
                         <AlertTriangle className="w-4 h-4" />
                       </span>
                     </div>
-                    <div className="text-base sm:text-lg font-black text-rose-600">
+                    <div className="text-base sm:text-lg font-black text-rose-600 dark:text-rose-400">
                       {toPersianDigits(lowStockProducts.length)} قلم کالا
                     </div>
-                    <div className="text-[11px] text-rose-600 mt-1 font-medium">
+                    <div className="text-[11px] text-rose-600 dark:text-rose-400 mt-1 font-semibold">
                       موجودی زیر ۱۰ عدد در انبار ←
                     </div>
                   </button>
@@ -865,18 +903,20 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 {/* Actionable Orders + Low Stock Quick Restock */}
                 <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
                   {/* Latest Orders Table */}
-                  <div className="xl:col-span-7 bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs">
+                  <div className="xl:col-span-7 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/90 dark:border-slate-800 p-5 shadow-sm">
                     <div className="flex items-center justify-between mb-4">
                       <div>
-                        <h2 className="font-bold text-sm text-slate-900">آخرین سفارش‌های مشتریان</h2>
-                        <p className="text-[11px] text-slate-500 mt-0.5">
+                        <h2 className="font-extrabold text-sm text-slate-900 dark:text-white">
+                          آخرین سفارش‌های مشتریان
+                        </h2>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                           برای مشاهده جزئیات کامل و ثبت بارکد ارسال روی سفارش کلیک کنید
                         </p>
                       </div>
                       <button
                         type="button"
                         onClick={() => setActiveTab('orders')}
-                        className="text-xs font-bold text-teal-700 hover:text-teal-800 cursor-pointer"
+                        className="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
                       >
                         همه سفارش‌ها
                       </button>
@@ -889,7 +929,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       className="overflow-x-auto"
                     >
                       <table className="w-full text-right text-xs">
-                        <thead className="bg-slate-50 text-slate-500 border-b border-slate-200">
+                        <thead className="bg-slate-50 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-700">
                           <tr>
                             <th className="py-2.5 px-3 font-semibold">کد سفارش</th>
                             <th className="py-2.5 px-3 font-semibold">مشتری</th>
@@ -898,19 +938,24 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             <th className="py-2.5 px-3 font-semibold text-left">جزئیات</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-100">
+                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                           {orders.slice(0, 5).map((ord) => {
                             const meta = ORDER_STATUS_META[ord.status];
                             return (
-                              <tr key={ord.id} className="hover:bg-slate-50/80 transition-colors">
-                                <td className="py-3 px-3 font-mono font-bold text-slate-800">
+                              <tr
+                                key={ord.id}
+                                className="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors"
+                              >
+                                <td className="py-3 px-3 font-mono font-bold text-slate-800 dark:text-slate-100">
                                   {ord.orderNumber}
                                 </td>
-                                <td className="py-3 px-3 text-slate-700">
+                                <td className="py-3 px-3 text-slate-700 dark:text-slate-300">
                                   <div className="font-semibold">{ord.address.recipientName}</div>
-                                  <div className="text-[10px] text-slate-400">{ord.address.city}</div>
+                                  <div className="text-[10px] text-slate-400">
+                                    {ord.address.city}
+                                  </div>
                                 </td>
-                                <td className="py-3 px-3 font-bold text-slate-900">
+                                <td className="py-3 px-3 font-bold text-slate-900 dark:text-white">
                                   {formatPrice(ord.finalAmount)}
                                 </td>
                                 <td className="py-3 px-3">
@@ -925,7 +970,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                   <button
                                     type="button"
                                     onClick={() => openOrderModal(ord)}
-                                    className="text-teal-700 hover:bg-teal-50 px-2.5 py-1 rounded-lg font-bold transition-colors cursor-pointer"
+                                    className="text-teal-600 dark:text-teal-400 hover:bg-teal-50 dark:hover:bg-teal-950/60 px-2.5 py-1 rounded-lg font-bold transition-colors cursor-pointer"
                                   >
                                     بررسی
                                   </button>
@@ -940,15 +985,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
                   {/* Low Stock Quick Restock & Inventory Breakdown */}
                   <div className="xl:col-span-5 space-y-6">
-                    <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs space-y-3">
+                    <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/90 dark:border-slate-800 p-5 shadow-sm space-y-3">
                       <div className="flex items-center justify-between">
-                        <h2 className="font-bold text-sm text-slate-900">شارژ سریع اقلام کم‌موجود</h2>
+                        <h2 className="font-extrabold text-sm text-slate-900 dark:text-white">
+                          شارژ سریع اقلام کم‌موجود
+                        </h2>
                         <span className="text-[11px] text-slate-400">زیر ۱۰ عدد</span>
                       </div>
 
                       {lowStockProducts.length === 0 ? (
-                        <div className="p-4 bg-emerald-50/60 border border-emerald-100 rounded-xl text-xs text-emerald-800 flex items-center gap-2">
-                          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                        <div className="p-4 bg-emerald-50/60 dark:bg-emerald-950/40 border border-emerald-100 dark:border-emerald-800/60 rounded-xl text-xs text-emerald-800 dark:text-emerald-300 flex items-center gap-2">
+                          <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                           <span>موجودی تمامی اقلام انبار کافی است.</span>
                         </div>
                       ) : (
@@ -956,17 +1003,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           {lowStockProducts.slice(0, 4).map((p) => (
                             <div
                               key={p.id}
-                              className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200/70 text-xs"
+                              className="flex items-center justify-between gap-2 p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/70 text-xs"
                             >
                               <div className="flex items-center gap-2.5 min-w-0">
                                 <img
                                   src={p.image}
                                   alt={p.name}
-                                  className="w-9 h-9 rounded-lg object-cover border border-slate-200 shrink-0"
+                                  className="w-9 h-9 rounded-lg object-cover border border-slate-200 dark:border-slate-700 shrink-0 bg-white"
                                 />
                                 <div className="min-w-0">
-                                  <div className="font-bold text-slate-800 truncate">{p.name}</div>
-                                  <div className="text-[11px] text-rose-600 font-semibold">
+                                  <div className="font-bold text-slate-800 dark:text-slate-100 truncate">
+                                    {p.name}
+                                  </div>
+                                  <div className="text-[11px] text-rose-600 dark:text-rose-400 font-semibold">
                                     موجودی فعلی: {toPersianDigits(p.stock)} عدد
                                   </div>
                                 </div>
@@ -974,7 +1023,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               <button
                                 type="button"
                                 onClick={() => onUpdateProduct({ ...p, stock: p.stock + 15 })}
-                                className="px-2.5 py-1.5 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-[11px] font-bold shrink-0 cursor-pointer"
+                                className="px-2.5 py-1.5 bg-teal-600 hover:bg-teal-500 text-white rounded-lg text-[11px] font-bold shrink-0 cursor-pointer"
                               >
                                 +۱۵ شارژ
                               </button>
@@ -984,24 +1033,27 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       )}
                     </div>
 
-                    {/* Inventory distribution by category */}
-                    <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs space-y-3">
-                      <h2 className="font-bold text-sm text-slate-900">توزیع دسته‌بندی کالاهای داروخانه</h2>
+                    {/* Inventory distribution */}
+                    <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/90 dark:border-slate-800 p-5 shadow-sm space-y-3">
+                      <h2 className="font-extrabold text-sm text-slate-900 dark:text-white">
+                        توزیع دسته‌بندی کالاهای داروخانه
+                      </h2>
                       <div className="space-y-2.5">
                         {categoryStats.map((item) => {
                           const maxCount = Math.max(1, ...categoryStats.map((c) => c.count));
                           const widthPct = Math.round((item.count / maxCount) * 100);
                           return (
                             <div key={item.category} className="space-y-1 text-xs">
-                              <div className="flex justify-between text-slate-600">
+                              <div className="flex justify-between text-slate-600 dark:text-slate-300">
                                 <span className="font-medium">{item.label}</span>
-                                <span className="text-[11px] text-slate-500">
-                                  {toPersianDigits(item.count)} قلم ({toPersianDigits(item.stock)} عدد)
+                                <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                                  {toPersianDigits(item.count)} قلم ({toPersianDigits(item.stock)}{' '}
+                                  عدد)
                                 </span>
                               </div>
-                              <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                              <div className="h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
                                 <div
-                                  className="h-full bg-teal-600 rounded-full"
+                                  className="h-full bg-gradient-to-l from-teal-500 to-emerald-500 rounded-full"
                                   style={{ width: `${widthPct}%` }}
                                 />
                               </div>
@@ -1017,13 +1069,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
             {/* ==================== 2. PRODUCTS & INVENTORY ==================== */}
             {activeTab === 'products' && (
-              <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs space-y-5">
+              <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/90 dark:border-slate-800 p-5 shadow-sm space-y-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <h2 className="font-bold text-base text-slate-900">
+                    <h2 className="font-extrabold text-base text-slate-900 dark:text-white">
                       مدیریت داروها، مکمل‌ها و تصاویر محصولات ({toPersianDigits(filteredProducts.length)})
                     </h2>
-                    <p className="text-xs text-slate-500 mt-0.5">
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                       افزودن کالای جدید با آپلود مستقیم تصویر، ویرایش کامل مشخصات، قیمت، تخفیف و موجودی انبار
                     </p>
                   </div>
@@ -1031,7 +1083,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   <button
                     type="button"
                     onClick={openCreateProductModal}
-                    className="bg-teal-600 hover:bg-teal-700 text-white px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
+                    className="bg-gradient-to-l from-teal-600 to-emerald-600 hover:from-teal-500 hover:to-emerald-500 text-white px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-md shadow-teal-600/20 transition-all cursor-pointer"
                   >
                     <Plus className="w-4 h-4" />
                     <span>افزودن محصول و تصویر جدید</span>
@@ -1047,7 +1099,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       placeholder="جستجوی نام کالا، برند، کد IRC یا کد انبار..."
                       value={productSearch}
                       onChange={(e) => setProductSearch(e.target.value)}
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 pr-9 pl-3 text-xs focus:outline-none focus:border-teal-600"
+                      className={`${INPUT_CLASS} pr-9 pl-3 text-xs`}
                     />
                     <Search className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2" />
                   </div>
@@ -1057,14 +1109,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       aria-label="فیلتر دسته‌بندی"
                       value={categoryFilter}
                       onChange={(e) => setCategoryFilter(e.target.value)}
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 px-3 text-xs focus:outline-none focus:border-teal-600"
+                      className={`${INPUT_CLASS} text-xs`}
                     >
                       <option value="all">همه دسته‌بندی‌ها</option>
-                      {(Object.entries(CATEGORY_LABELS) as [ProductCategory, string][]).map(([id, label]) => (
-                        <option key={id} value={id}>
-                          {label}
-                        </option>
-                      ))}
+                      {(Object.entries(CATEGORY_LABELS) as [ProductCategory, string][]).map(
+                        ([id, label]) => (
+                          <option key={id} value={id}>
+                            {label}
+                          </option>
+                        )
+                      )}
                     </select>
                   </div>
 
@@ -1073,7 +1127,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       aria-label="فیلتر وضعیت موجودی"
                       value={stockFilter}
                       onChange={(e) => setStockFilter(e.target.value as any)}
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 px-3 text-xs focus:outline-none focus:border-teal-600"
+                      className={`${INPUT_CLASS} text-xs`}
                     >
                       <option value="all">همه وضعیت‌ها</option>
                       <option value="low">کسری موجودی (زیر ۱۰)</option>
@@ -1089,10 +1143,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   tabIndex={0}
                   role="region"
                   aria-label="لیست محصولات انبار داروخانه"
-                  className="overflow-x-auto border border-slate-200/80 rounded-2xl"
+                  className="overflow-x-auto border border-slate-200/80 dark:border-slate-800 rounded-2xl"
                 >
                   <table className="w-full text-right text-xs">
-                    <thead className="bg-slate-50 text-slate-600 border-b border-slate-200 sticky top-0">
+                    <thead className="bg-slate-50 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700 sticky top-0">
                       <tr>
                         <th className="py-3 px-3 font-semibold">تصویر</th>
                         <th className="py-3 px-3 font-semibold">محصول و کد IRC</th>
@@ -1103,7 +1157,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         <th className="py-3 px-3 font-semibold text-left">عملیات</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                       {filteredProducts.length === 0 ? (
                         <tr>
                           <td colSpan={7} className="py-10 text-center text-slate-400">
@@ -1117,8 +1171,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           return (
                             <tr
                               key={prod.id}
-                              className={`hover:bg-slate-50/70 transition-colors ${
-                                !isVisible ? 'opacity-60 bg-slate-50/40' : ''
+                              className={`hover:bg-slate-50/70 dark:hover:bg-slate-800/50 transition-colors ${
+                                !isVisible ? 'opacity-60 bg-slate-50/40 dark:bg-slate-900/40' : ''
                               }`}
                             >
                               <td className="py-3 px-3">
@@ -1126,7 +1180,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                   type="button"
                                   onClick={() => openEditProductModal(prod)}
                                   title="ویرایش محصول و تصاویر"
-                                  className="relative group block w-12 h-12 rounded-xl overflow-hidden border border-slate-200 bg-white cursor-pointer"
+                                  className="relative group block w-12 h-12 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-white cursor-pointer"
                                 >
                                   <img
                                     src={prod.image}
@@ -1140,18 +1194,20 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               </td>
 
                               <td className="py-3 px-3 max-w-xs">
-                                <div className="font-bold text-slate-900 line-clamp-1">{prod.name}</div>
+                                <div className="font-bold text-slate-900 dark:text-white line-clamp-1">
+                                  {prod.name}
+                                </div>
                                 <div className="text-[11px] text-slate-400 font-mono mt-0.5">
                                   IRC: {prod.ircCode} · SKU: {prod.sku}
                                 </div>
                                 <div className="flex flex-wrap gap-1 mt-1">
                                   {prod.requiresPrescription && (
-                                    <span className="text-[10px] bg-amber-50 text-amber-700 border border-amber-200 px-1.5 py-0.2 rounded">
+                                    <span className="text-[10px] bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 px-1.5 py-0.2 rounded">
                                       نیازمند نسخه
                                     </span>
                                   )}
                                   {prod.expiryDate && (
-                                    <span className="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.2 rounded">
+                                    <span className="text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 px-1.5 py-0.2 rounded">
                                       انقضا: {prod.expiryDate}
                                     </span>
                                   )}
@@ -1159,14 +1215,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               </td>
 
                               <td className="py-3 px-3">
-                                <div className="font-semibold text-slate-800">{prod.brand}</div>
-                                <div className="text-[11px] text-slate-500">
+                                <div className="font-semibold text-slate-800 dark:text-slate-200">
+                                  {prod.brand}
+                                </div>
+                                <div className="text-[11px] text-slate-500 dark:text-slate-400">
                                   {CATEGORY_LABELS[prod.category]}
                                 </div>
                               </td>
 
                               <td className="py-3 px-3 whitespace-nowrap">
-                                <div className="font-bold text-slate-900">
+                                <div className="font-bold text-slate-900 dark:text-white">
                                   {formatPrice(prod.discountPrice || prod.price)}
                                 </div>
                                 {prod.discountPrice && disc > 0 && (
@@ -1174,7 +1232,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                     <span className="text-[10px] text-slate-400 line-through">
                                       {formatPrice(prod.price)}
                                     </span>
-                                    <span className="text-[10px] bg-rose-50 text-rose-600 font-bold px-1.5 rounded">
+                                    <span className="text-[10px] bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 font-bold px-1.5 rounded">
                                       {toPersianDigits(disc)}٪
                                     </span>
                                   </div>
@@ -1182,14 +1240,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               </td>
 
                               <td className="py-3 px-3">
-                                <div className="inline-flex items-center border border-slate-200 rounded-xl bg-slate-50 p-0.5">
+                                <div className="inline-flex items-center border border-slate-200 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-800 p-0.5">
                                   <button
                                     type="button"
                                     onClick={() =>
-                                      onUpdateProduct({ ...prod, stock: Math.max(0, prod.stock - 1) })
+                                      onUpdateProduct({
+                                        ...prod,
+                                        stock: Math.max(0, prod.stock - 1),
+                                      })
                                     }
                                     aria-label="کاهش موجودی"
-                                    className="px-2 py-1 text-slate-600 hover:bg-white rounded-lg font-bold cursor-pointer"
+                                    className="px-2 py-1 text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 rounded-lg font-bold cursor-pointer"
                                   >
                                     -
                                   </button>
@@ -1206,17 +1267,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                     }
                                     className={`w-12 text-center font-bold text-xs bg-transparent focus:outline-none ${
                                       prod.stock === 0
-                                        ? 'text-rose-600'
+                                        ? 'text-rose-600 dark:text-rose-400'
                                         : prod.stock < 10
-                                        ? 'text-amber-600'
-                                        : 'text-slate-800'
+                                        ? 'text-amber-600 dark:text-amber-400'
+                                        : 'text-slate-800 dark:text-slate-100'
                                     }`}
                                   />
                                   <button
                                     type="button"
-                                    onClick={() => onUpdateProduct({ ...prod, stock: prod.stock + 1 })}
+                                    onClick={() =>
+                                      onUpdateProduct({ ...prod, stock: prod.stock + 1 })
+                                    }
                                     aria-label="افزایش موجودی"
-                                    className="px-2 py-1 text-slate-600 hover:bg-white rounded-lg font-bold cursor-pointer"
+                                    className="px-2 py-1 text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 rounded-lg font-bold cursor-pointer"
                                   >
                                     +
                                   </button>
@@ -1230,11 +1293,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                   title={isVisible ? 'مخفی کردن موقت از فروشگاه' : 'نمایش در فروشگاه'}
                                   className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
                                     isVisible
-                                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                      : 'bg-slate-100 text-slate-400 border-slate-200'
+                                      ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                                      : 'bg-slate-100 dark:bg-slate-800 text-slate-400 border-slate-200 dark:border-slate-700'
                                   }`}
                                 >
-                                  {isVisible ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
+                                  {isVisible ? (
+                                    <Eye className="w-4 h-4" />
+                                  ) : (
+                                    <EyeOff className="w-4 h-4" />
+                                  )}
                                 </button>
                               </td>
 
@@ -1243,7 +1310,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                   <button
                                     type="button"
                                     onClick={() => openEditProductModal(prod)}
-                                    className="px-2.5 py-1.5 bg-teal-50 hover:bg-teal-100 text-teal-800 rounded-lg font-bold flex items-center gap-1 transition-colors cursor-pointer"
+                                    className="px-2.5 py-1.5 bg-teal-50 dark:bg-teal-950/60 hover:bg-teal-100 dark:hover:bg-teal-900/60 text-teal-800 dark:text-teal-300 rounded-lg font-bold flex items-center gap-1 transition-colors cursor-pointer"
                                     title="ویرایش کامل محصول و عکس"
                                   >
                                     <Edit3 className="w-3.5 h-3.5" />
@@ -1252,7 +1319,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                   <button
                                     type="button"
                                     onClick={() => handleDuplicateProduct(prod)}
-                                    className="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+                                    className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
                                     title="کپی محصول"
                                   >
                                     <Copy className="w-4 h-4" />
@@ -1260,7 +1327,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                   <button
                                     type="button"
                                     onClick={() => setDeleteConfirmProduct(prod)}
-                                    className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                                    className="p-1.5 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/50 rounded-lg transition-colors cursor-pointer"
                                     title="حذف محصول"
                                   >
                                     <Trash2 className="w-4 h-4" />
@@ -1279,13 +1346,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
             {/* ==================== 3. ORDERS & FULFILLMENT ==================== */}
             {activeTab === 'orders' && (
-              <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs space-y-5">
+              <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/90 dark:border-slate-800 p-5 shadow-sm space-y-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <h2 className="font-bold text-base text-slate-900">
+                    <h2 className="font-extrabold text-base text-slate-900 dark:text-white">
                       مدیریت سفارش‌ها، وضعیت ارسال و صدور فاکتور
                     </h2>
-                    <p className="text-xs text-slate-500 mt-0.5">
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                       بررسی اقلام هر سفارش، ثبت بارکد پستی / کد پیک، یادداشت داروخانه و چاپ برچسب ارسال
                     </p>
                   </div>
@@ -1293,7 +1360,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   <button
                     type="button"
                     onClick={handleExportOrdersCsv}
-                    className="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                    className="bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
                   >
                     <Download className="w-4 h-4" />
                     <span>خروجی اکسل (CSV)</span>
@@ -1340,14 +1407,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         onClick={() => setOrderStatusFilter(pill.id)}
                         className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap flex items-center gap-1.5 transition-colors cursor-pointer ${
                           active
-                            ? 'bg-slate-900 text-white'
-                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                            ? 'bg-gradient-to-l from-teal-600 to-emerald-600 text-white'
+                            : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
                         }`}
                       >
                         <span>{pill.label}</span>
                         <span
                           className={`text-[10px] px-1.5 py-0.2 rounded-full ${
-                            active ? 'bg-white/20 text-white' : 'bg-white text-slate-700'
+                            active
+                              ? 'bg-white/20 text-white'
+                              : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300'
                           }`}
                         >
                           {toPersianDigits(pill.count)}
@@ -1365,7 +1434,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     placeholder="جستجو با شماره سفارش (DKH-...)، نام مشتری، موبایل، شهر یا کد رهگیری..."
                     value={orderSearch}
                     onChange={(e) => setOrderSearch(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 pr-9 pl-3 text-xs focus:outline-none focus:border-teal-600"
+                    className={`${INPUT_CLASS} pr-9 pl-3 text-xs`}
                   />
                   <Search className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2" />
                 </search>
@@ -1375,10 +1444,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   tabIndex={0}
                   role="region"
                   aria-label="لیست سفارش‌ها"
-                  className="overflow-x-auto border border-slate-200/80 rounded-2xl"
+                  className="overflow-x-auto border border-slate-200/80 dark:border-slate-800 rounded-2xl"
                 >
                   <table className="w-full text-right text-xs">
-                    <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
+                    <thead className="bg-slate-50 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700">
                       <tr>
                         <th className="py-3 px-3 font-semibold">شماره و تاریخ</th>
                         <th className="py-3 px-3 font-semibold">خریدار و مقصد</th>
@@ -1389,7 +1458,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         <th className="py-3 px-3 font-semibold text-left">بررسی کامل</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                       {filteredOrders.length === 0 ? (
                         <tr>
                           <td colSpan={7} className="py-10 text-center text-slate-400">
@@ -1403,16 +1472,24 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             SHIPPING_METHODS.find((m) => m.id === ord.shippingMethod)?.name ||
                             ord.shippingMethod;
                           return (
-                            <tr key={ord.id} className="hover:bg-slate-50/70 transition-colors">
+                            <tr
+                              key={ord.id}
+                              className="hover:bg-slate-50/70 dark:hover:bg-slate-800/50 transition-colors"
+                            >
                               <td className="py-3 px-3 whitespace-nowrap">
-                                <div className="font-mono font-bold text-slate-900">{ord.orderNumber}</div>
+                                <div className="font-mono font-bold text-slate-900 dark:text-white">
+                                  {ord.orderNumber}
+                                </div>
                                 <div className="text-[11px] text-slate-400 mt-0.5">{ord.date}</div>
                               </td>
 
                               <td className="py-3 px-3">
-                                <div className="font-bold text-slate-800">{ord.address.recipientName}</div>
-                                <div className="text-[11px] text-slate-500">
-                                  {ord.address.city} · <span className="font-mono">{ord.address.phone}</span>
+                                <div className="font-bold text-slate-800 dark:text-slate-100">
+                                  {ord.address.recipientName}
+                                </div>
+                                <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                                  {ord.address.city} ·{' '}
+                                  <span className="font-mono">{ord.address.phone}</span>
                                 </div>
                               </td>
 
@@ -1424,11 +1501,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                       src={it.image}
                                       alt={it.productName}
                                       title={`${it.productName} (${toPersianDigits(it.quantity)} عدد)`}
-                                      className="w-8 h-8 rounded-lg object-cover border-2 border-white shadow-2xs"
+                                      className="w-8 h-8 rounded-lg object-cover border-2 border-white dark:border-slate-900 shadow-2xs bg-white"
                                     />
                                   ))}
                                   {ord.items.length > 3 && (
-                                    <span className="w-8 h-8 rounded-lg bg-slate-100 border-2 border-white flex items-center justify-center text-[10px] font-bold text-slate-600">
+                                    <span className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 border-2 border-white dark:border-slate-900 flex items-center justify-center text-[10px] font-bold text-slate-600 dark:text-slate-300">
                                       +{toPersianDigits(ord.items.length - 3)}
                                     </span>
                                   )}
@@ -1436,16 +1513,20 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               </td>
 
                               <td className="py-3 px-3 whitespace-nowrap">
-                                <div className="font-bold text-slate-900">{formatPrice(ord.finalAmount)}</div>
+                                <div className="font-bold text-slate-900 dark:text-white">
+                                  {formatPrice(ord.finalAmount)}
+                                </div>
                                 {ord.couponCode && (
-                                  <span className="text-[10px] text-teal-700 bg-teal-50 px-1.5 rounded font-mono">
+                                  <span className="text-[10px] text-teal-700 dark:text-teal-300 bg-teal-50 dark:bg-teal-950/60 px-1.5 rounded font-mono">
                                     {ord.couponCode}
                                   </span>
                                 )}
                               </td>
 
                               <td className="py-3 px-3">
-                                <div className="text-slate-700 font-medium">{carrier}</div>
+                                <div className="text-slate-700 dark:text-slate-200 font-medium">
+                                  {carrier}
+                                </div>
                                 <div className="text-[11px] font-mono text-slate-400">
                                   {ord.shippingTrackingCode || 'بدون کد رهگیری'}
                                 </div>
@@ -1473,7 +1554,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => openOrderModal(ord)}
-                                  className="px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white rounded-xl font-bold text-xs transition-colors cursor-pointer"
+                                  className="px-3 py-1.5 bg-teal-600 hover:bg-teal-500 text-white rounded-xl font-bold text-xs transition-colors cursor-pointer"
                                 >
                                   بررسی و فاکتور
                                 </button>
@@ -1490,13 +1571,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
             {/* ==================== 4. PRESCRIPTIONS ==================== */}
             {activeTab === 'prescriptions' && (
-              <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs space-y-5">
+              <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/90 dark:border-slate-800 p-5 shadow-sm space-y-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <h2 className="font-bold text-base text-slate-900">
+                    <h2 className="font-extrabold text-base text-slate-900 dark:text-white">
                       بررسی نسخه‌های ارسالی بیماران ({toPersianDigits(prescriptions.length)})
                     </h2>
-                    <p className="text-xs text-slate-500 mt-0.5">
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                       مشاهده تصویر بزرگ نسخه، استعلام کد ملی / کد رهگیری بیمه، اعلام سهم بیمار و ثبت پاسخ داروساز
                     </p>
                   </div>
@@ -1517,8 +1598,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         onClick={() => setPrescriptionFilter(f.id)}
                         className={`px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer ${
                           prescriptionFilter === f.id
-                            ? 'bg-slate-900 text-white'
-                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                            ? 'bg-gradient-to-l from-teal-600 to-emerald-600 text-white'
+                            : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
                         }`}
                       >
                         {f.label}
@@ -1535,13 +1616,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       return (
                         <div
                           key={pres.id}
-                          className="p-4 bg-slate-50/70 border border-slate-200 rounded-2xl flex flex-col justify-between gap-3 text-xs"
+                          className="p-4 bg-slate-50/70 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/80 rounded-2xl flex flex-col justify-between gap-3 text-xs"
                         >
                           <div className="space-y-3">
                             <div className="flex items-start justify-between gap-2">
                               <div>
-                                <div className="font-bold text-sm text-slate-900">{pres.patientName}</div>
-                                <div className="text-[11px] text-slate-500 font-mono mt-0.5">
+                                <div className="font-bold text-sm text-slate-900 dark:text-white">
+                                  {pres.patientName}
+                                </div>
+                                <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono mt-0.5">
                                   کد پیگیری: {pres.trackingCode} · موبایل: {pres.patientPhone}
                                 </div>
                               </div>
@@ -1555,44 +1638,46 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             <button
                               type="button"
                               onClick={() => openPrescriptionModal(pres)}
-                              className="relative aspect-video w-full rounded-xl overflow-hidden bg-slate-200 border border-slate-300 group cursor-pointer block"
+                              className="relative aspect-video w-full rounded-xl overflow-hidden bg-slate-200 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 group cursor-pointer block"
                             >
                               <img
                                 src={pres.prescriptionImage}
                                 alt={`نسخه ${pres.patientName}`}
                                 className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                               />
-                              <span className="absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white font-bold text-xs">
+                              <span className="absolute inset-0 bg-slate-900/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white font-bold text-xs">
                                 بزرگ‌نمایی و ثبت نظر داروساز
                               </span>
                             </button>
 
-                            <div className="space-y-1 text-slate-600">
+                            <div className="space-y-1 text-slate-600 dark:text-slate-300">
                               <div className="flex justify-between">
                                 <span>سازمان بیمه‌گر:</span>
-                                <strong className="text-slate-800">
+                                <strong className="text-slate-800 dark:text-white">
                                   {INSURANCE_LABELS[pres.insuranceType]}
                                 </strong>
                               </div>
                               {pres.nationalCode && (
                                 <div className="flex justify-between">
                                   <span>کد ملی بیمار:</span>
-                                  <strong className="font-mono text-slate-800">{pres.nationalCode}</strong>
+                                  <strong className="font-mono text-slate-800 dark:text-white">
+                                    {pres.nationalCode}
+                                  </strong>
                                 </div>
                               )}
                               {pres.estimatedPrice !== undefined && pres.estimatedPrice > 0 && (
-                                <div className="flex justify-between text-teal-800 font-bold">
+                                <div className="flex justify-between text-teal-700 dark:text-teal-400 font-bold">
                                   <span>سهم قابل پرداخت بیمار:</span>
                                   <span>{formatPrice(pres.estimatedPrice)}</span>
                                 </div>
                               )}
                               {pres.notes && (
-                                <p className="text-slate-600 bg-white p-2.5 rounded-xl border border-slate-200/80 mt-1">
+                                <p className="text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-900/80 p-2.5 rounded-xl border border-slate-200/80 dark:border-slate-700 mt-1">
                                   توضیح بیمار: {pres.notes}
                                 </p>
                               )}
                               {pres.pharmacistNotes && (
-                                <p className="text-teal-900 bg-teal-50 p-2.5 rounded-xl border border-teal-200 mt-1">
+                                <p className="text-teal-900 dark:text-teal-200 bg-teal-50 dark:bg-teal-950/50 p-2.5 rounded-xl border border-teal-200 dark:border-teal-800 mt-1">
                                   پاسخ داروساز: {pres.pharmacistNotes}
                                 </p>
                               )}
@@ -1602,7 +1687,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           <button
                             type="button"
                             onClick={() => openPrescriptionModal(pres)}
-                            className="w-full py-2.5 bg-teal-600 hover:bg-teal-700 text-white rounded-xl font-bold transition-colors cursor-pointer"
+                            className="w-full py-2.5 bg-teal-600 hover:bg-teal-500 text-white rounded-xl font-bold transition-colors cursor-pointer"
                           >
                             بررسی تخصصی و اعلام قیمت نسخه
                           </button>
@@ -1615,13 +1700,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
             {/* ==================== 5. REVIEWS & Q&A ==================== */}
             {activeTab === 'reviews' && (
-              <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs space-y-5">
+              <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/90 dark:border-slate-800 p-5 shadow-sm space-y-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <h2 className="font-bold text-base text-slate-900">
+                    <h2 className="font-extrabold text-base text-slate-900 dark:text-white">
                       مدیریت دیدگاه‌ها و پرسش‌های دارویی کاربران
                     </h2>
-                    <p className="text-xs text-slate-500 mt-0.5">
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                       تایید انتشار نظرات و ثبت پاسخ رسمی دکتر داروساز زیر هر محصول
                     </p>
                   </div>
@@ -1630,10 +1715,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     {(
                       [
                         { id: 'all', label: `همه (${toPersianDigits(reviews.length)})` },
-                        { id: 'pending', label: `منتظر تایید (${toPersianDigits(pendingReviewsCount)})` },
+                        {
+                          id: 'pending',
+                          label: `منتظر تایید (${toPersianDigits(pendingReviewsCount)})`,
+                        },
                         {
                           id: 'approved',
-                          label: `منتشر شده (${toPersianDigits(reviews.length - pendingReviewsCount)})`,
+                          label: `منتشر شده (${toPersianDigits(
+                            reviews.length - pendingReviewsCount
+                          )})`,
                         },
                       ] as const
                     ).map((f) => (
@@ -1643,8 +1733,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         onClick={() => setReviewFilter(f.id)}
                         className={`px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer ${
                           reviewFilter === f.id
-                            ? 'bg-slate-900 text-white'
-                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                            ? 'bg-gradient-to-l from-teal-600 to-emerald-600 text-white'
+                            : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
                         }`}
                       >
                         {f.label}
@@ -1667,13 +1757,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       return (
                         <div
                           key={rev.id}
-                          className="p-4 bg-slate-50/70 border border-slate-200 rounded-2xl space-y-3 text-xs"
+                          className="p-4 bg-slate-50/70 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/80 rounded-2xl space-y-3 text-xs"
                         >
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="flex items-center gap-2">
-                              <span className="font-bold text-slate-900">{rev.userName}</span>
+                              <span className="font-bold text-slate-900 dark:text-white">
+                                {rev.userName}
+                              </span>
                               <span className="text-slate-400">·</span>
-                              <span className="text-teal-700 font-semibold">
+                              <span className="text-teal-700 dark:text-teal-400 font-semibold">
                                 {prod ? prod.name : rev.productId}
                               </span>
                               <span className="inline-flex items-center gap-0.5 text-amber-500 font-bold">
@@ -1685,20 +1777,20 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             <span
                               className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
                                 rev.isApproved
-                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                  : 'bg-amber-50 text-amber-700 border-amber-200'
+                                  ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                                  : 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800'
                               }`}
                             >
                               {rev.isApproved ? 'منتشر شده' : 'در انتظار تایید'}
                             </span>
                           </div>
 
-                          <p className="text-slate-700 leading-relaxed bg-white p-3 rounded-xl border border-slate-200/80">
+                          <p className="text-slate-700 dark:text-slate-200 leading-relaxed bg-white dark:bg-slate-900 p-3 rounded-xl border border-slate-200/80 dark:border-slate-800">
                             {rev.comment}
                           </p>
 
                           {rev.adminReply && (
-                            <div className="bg-teal-50/80 p-3 rounded-xl border border-teal-200 text-teal-950">
+                            <div className="bg-teal-50/80 dark:bg-teal-950/40 p-3 rounded-xl border border-teal-200 dark:border-teal-800 text-teal-950 dark:text-teal-200">
                               <strong>پاسخ داروساز:</strong> {rev.adminReply}
                             </div>
                           )}
@@ -1709,7 +1801,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => onApproveReview(rev.id, true)}
-                                  className="bg-teal-600 hover:bg-teal-700 text-white px-3 py-1.5 rounded-xl font-bold flex items-center gap-1 cursor-pointer"
+                                  className="bg-teal-600 hover:bg-teal-500 text-white px-3 py-1.5 rounded-xl font-bold flex items-center gap-1 cursor-pointer"
                                 >
                                   <Check className="w-3.5 h-3.5" />
                                   <span>تایید و انتشار</span>
@@ -1718,7 +1810,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => onApproveReview(rev.id, false)}
-                                  className="bg-slate-200 hover:bg-slate-300 text-slate-700 px-3 py-1.5 rounded-xl font-semibold cursor-pointer"
+                                  className="bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 px-3 py-1.5 rounded-xl font-semibold cursor-pointer"
                                 >
                                   لغو انتشار
                                 </button>
@@ -1730,7 +1822,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                   setReplyingReviewId(rev.id);
                                   setPharmacistReplyText(rev.adminReply || '');
                                 }}
-                                className="bg-white border border-slate-200 hover:border-teal-500 text-slate-700 px-3 py-1.5 rounded-xl font-semibold cursor-pointer"
+                                className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-teal-500 text-slate-700 dark:text-slate-200 px-3 py-1.5 rounded-xl font-semibold cursor-pointer"
                               >
                                 {rev.adminReply ? 'ویرایش پاسخ داروساز' : 'ثبت پاسخ داروساز'}
                               </button>
@@ -1739,7 +1831,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             <button
                               type="button"
                               onClick={() => onDeleteReview(rev.id)}
-                              className="text-rose-500 hover:bg-rose-50 p-1.5 rounded-lg cursor-pointer"
+                              className="text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/50 p-1.5 rounded-lg cursor-pointer"
                               title="حذف دیدگاه"
                             >
                               <Trash2 className="w-4 h-4" />
@@ -1747,10 +1839,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           </div>
 
                           {replyingReviewId === rev.id && (
-                            <div className="p-3 bg-white rounded-xl border border-teal-200 space-y-2">
+                            <div className="p-3 bg-white dark:bg-slate-900 rounded-xl border border-teal-200 dark:border-teal-800 space-y-2">
                               <label
                                 htmlFor={`reply-${rev.id}`}
-                                className="block text-[11px] font-bold text-slate-700"
+                                className="block text-[11px] font-bold text-slate-700 dark:text-slate-300"
                               >
                                 متن پاسخ دکتر داروساز:
                               </label>
@@ -1759,7 +1851,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                 rows={2}
                                 value={pharmacistReplyText}
                                 onChange={(e) => setPharmacistReplyText(e.target.value)}
-                                className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs focus:outline-none focus:border-teal-600"
+                                className={INPUT_CLASS}
                               />
                               <div className="flex gap-2">
                                 <button
@@ -1776,7 +1868,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => setReplyingReviewId(null)}
-                                  className="bg-slate-100 text-slate-600 px-3 py-1.5 rounded-lg cursor-pointer"
+                                  className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 px-3 py-1.5 rounded-lg cursor-pointer"
                                 >
                                   انصراف
                                 </button>
@@ -1793,12 +1885,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             {/* ==================== 6. COUPONS / DISCOUNTS ==================== */}
             {activeTab === 'coupons' && (
               <div className="space-y-6">
-                {/* Create Coupon Form */}
-                <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs space-y-4">
+                <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/90 dark:border-slate-800 p-5 shadow-sm space-y-4">
                   <div>
-                    <h2 className="font-bold text-base text-slate-900">تعریف کد تخفیف جدید</h2>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      کدهای تخفیف ایجادشده بلافاصله در مرحله تسویه‌حساب مشتریان قابل استفاده هستند
+                    <h2 className="font-extrabold text-base text-slate-900 dark:text-white">
+                      تعریف کد تخفیف جدید
+                    </h2>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      کدهای تخفیف ایجادشده بلافاصله در صفحه اصلی و تسویه‌حساب مشتریان فعال می‌شوند
                     </p>
                   </div>
 
@@ -1839,7 +1932,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs"
                   >
                     <div>
-                      <label htmlFor="cpn-code" className="block font-semibold text-slate-700 mb-1">
+                      <label
+                        htmlFor="cpn-code"
+                        className="block font-semibold text-slate-700 dark:text-slate-300 mb-1"
+                      >
                         کد تخفیف (لاتین) *
                       </label>
                       <input
@@ -1848,23 +1944,31 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         required
                         placeholder="مثلاً SPRING20"
                         value={newCoupon.code}
-                        onChange={(e) => setNewCoupon({ ...newCoupon, code: e.target.value.toUpperCase() })}
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 font-mono uppercase focus:outline-none focus:border-teal-600"
+                        onChange={(e) =>
+                          setNewCoupon({ ...newCoupon, code: e.target.value.toUpperCase() })
+                        }
+                        className={`${INPUT_CLASS} font-mono uppercase`}
                         dir="ltr"
                       />
                     </div>
 
                     <div>
-                      <label htmlFor="cpn-type" className="block font-semibold text-slate-700 mb-1">
+                      <label
+                        htmlFor="cpn-type"
+                        className="block font-semibold text-slate-700 dark:text-slate-300 mb-1"
+                      >
                         نوع تخفیف
                       </label>
                       <select
                         id="cpn-type"
                         value={newCoupon.type}
                         onChange={(e) =>
-                          setNewCoupon({ ...newCoupon, type: e.target.value as 'percent' | 'fixed' })
+                          setNewCoupon({
+                            ...newCoupon,
+                            type: e.target.value as 'percent' | 'fixed',
+                          })
                         }
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 focus:outline-none focus:border-teal-600"
+                        className={INPUT_CLASS}
                       >
                         <option value="percent">درصدی (٪)</option>
                         <option value="fixed">مبلغ ثابت (تومان)</option>
@@ -1872,7 +1976,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     </div>
 
                     <div>
-                      <label htmlFor="cpn-val" className="block font-semibold text-slate-700 mb-1">
+                      <label
+                        htmlFor="cpn-val"
+                        className="block font-semibold text-slate-700 dark:text-slate-300 mb-1"
+                      >
                         {newCoupon.type === 'percent' ? 'درصد تخفیف *' : 'مبلغ تخفیف (تومان) *'}
                       </label>
                       <input
@@ -1882,13 +1989,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         min={1}
                         max={newCoupon.type === 'percent' ? 90 : 10000000}
                         value={newCoupon.value}
-                        onChange={(e) => setNewCoupon({ ...newCoupon, value: Number(e.target.value) })}
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 focus:outline-none focus:border-teal-600"
+                        onChange={(e) =>
+                          setNewCoupon({ ...newCoupon, value: Number(e.target.value) })
+                        }
+                        className={INPUT_CLASS}
                       />
                     </div>
 
                     <div>
-                      <label htmlFor="cpn-min" className="block font-semibold text-slate-700 mb-1">
+                      <label
+                        htmlFor="cpn-min"
+                        className="block font-semibold text-slate-700 dark:text-slate-300 mb-1"
+                      >
                         حداقل خرید (تومان)
                       </label>
                       <input
@@ -1897,30 +2009,38 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         min={0}
                         value={newCoupon.minOrderAmount}
                         onChange={(e) =>
-                          setNewCoupon({ ...newCoupon, minOrderAmount: Number(e.target.value) })
+                          setNewCoupon({
+                            ...newCoupon,
+                            minOrderAmount: Number(e.target.value),
+                          })
                         }
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 focus:outline-none focus:border-teal-600"
+                        className={INPUT_CLASS}
                       />
                     </div>
 
                     <div className="sm:col-span-2 lg:col-span-3">
-                      <label htmlFor="cpn-desc" className="block font-semibold text-slate-700 mb-1">
+                      <label
+                        htmlFor="cpn-desc"
+                        className="block font-semibold text-slate-700 dark:text-slate-300 mb-1"
+                      >
                         توضیح کد تخفیف
                       </label>
                       <input
                         id="cpn-desc"
                         type="text"
-                        placeholder="مثلاً: تخفیف ویژه مکمل‌های تقویتی بهار"
+                        placeholder="مثلاً: تخفیف ویژه مکمل‌های تقویتی"
                         value={newCoupon.description}
-                        onChange={(e) => setNewCoupon({ ...newCoupon, description: e.target.value })}
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 focus:outline-none focus:border-teal-600"
+                        onChange={(e) =>
+                          setNewCoupon({ ...newCoupon, description: e.target.value })
+                        }
+                        className={INPUT_CLASS}
                       />
                     </div>
 
                     <div className="flex items-end">
                       <button
                         type="submit"
-                        className="w-full bg-teal-600 hover:bg-teal-700 text-white py-2.5 px-4 rounded-xl font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                        className="w-full bg-gradient-to-l from-teal-600 to-emerald-600 hover:from-teal-500 hover:to-emerald-500 text-white py-2.5 px-4 rounded-xl font-bold flex items-center justify-center gap-1.5 cursor-pointer shadow-sm"
                       >
                         <Plus className="w-4 h-4" />
                         <span>ایجاد کد تخفیف</span>
@@ -1930,8 +2050,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 </div>
 
                 {/* Coupons List */}
-                <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs space-y-4">
-                  <h3 className="font-bold text-sm text-slate-900">
+                <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/90 dark:border-slate-800 p-5 shadow-sm space-y-4">
+                  <h3 className="font-extrabold text-sm text-slate-900 dark:text-white">
                     لیست کدهای تخفیف ({toPersianDigits(coupons.length)})
                   </h3>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -1940,28 +2060,30 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         key={cpn.id}
                         className={`p-4 rounded-2xl border flex flex-col justify-between gap-3 text-xs ${
                           cpn.isActive
-                            ? 'bg-white border-slate-200'
-                            : 'bg-slate-50 border-slate-200 opacity-65'
+                            ? 'bg-slate-50/50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700'
+                            : 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 opacity-60'
                         }`}
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div>
-                            <span className="font-mono font-black text-sm text-teal-800 bg-teal-50 border border-teal-200 px-2.5 py-0.5 rounded-lg">
+                            <span className="font-mono font-black text-sm text-teal-800 dark:text-teal-300 bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 px-2.5 py-0.5 rounded-lg">
                               {cpn.code}
                             </span>
-                            <p className="text-slate-600 mt-2">{cpn.description}</p>
+                            <p className="text-slate-600 dark:text-slate-300 mt-2">
+                              {cpn.description}
+                            </p>
                           </div>
                           <button
                             type="button"
                             onClick={() => onDeleteCoupon(cpn.id)}
-                            className="text-rose-500 hover:bg-rose-50 p-1.5 rounded-lg cursor-pointer"
+                            className="text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/50 p-1.5 rounded-lg cursor-pointer"
                             title="حذف کوپن"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
                         </div>
 
-                        <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-[11px] text-slate-500">
+                        <div className="flex items-center justify-between pt-2 border-t border-slate-200/70 dark:border-slate-700/70 text-[11px] text-slate-500 dark:text-slate-400">
                           <span>
                             حداقل سبد: {formatPrice(cpn.minOrderAmount)} · استفاده:{' '}
                             {toPersianDigits(cpn.usedCount)} بار
@@ -1971,8 +2093,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             onClick={() => onToggleCoupon(cpn.id)}
                             className={`px-2.5 py-1 rounded-lg font-bold cursor-pointer ${
                               cpn.isActive
-                                ? 'bg-emerald-50 text-emerald-700'
-                                : 'bg-slate-200 text-slate-600'
+                                ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
+                                : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
                             }`}
                           >
                             {cpn.isActive ? 'فعال' : 'غیرفعال'}
@@ -1987,12 +2109,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
             {/* ==================== 7. CUSTOMERS ==================== */}
             {activeTab === 'customers' && (
-              <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs space-y-4">
+              <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/90 dark:border-slate-800 p-5 shadow-sm space-y-4">
                 <div>
-                  <h2 className="font-bold text-base text-slate-900">
+                  <h2 className="font-extrabold text-base text-slate-900 dark:text-white">
                     باشگاه مشتریان داروخانه ({toPersianDigits(customers.length)} نفر)
                   </h2>
-                  <p className="text-xs text-slate-500 mt-0.5">
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                     فهرست مشتریان به تفکیک تعداد خرید و مجموع تراکنش‌ها
                   </p>
                 </div>
@@ -2001,10 +2123,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   tabIndex={0}
                   role="region"
                   aria-label="جدول مشتریان داروخانه"
-                  className="overflow-x-auto border border-slate-200/80 rounded-2xl"
+                  className="overflow-x-auto border border-slate-200/80 dark:border-slate-800 rounded-2xl"
                 >
                   <table className="w-full text-right text-xs">
-                    <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
+                    <thead className="bg-slate-50 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700">
                       <tr>
                         <th className="py-3 px-4 font-semibold">نام مشتری</th>
                         <th className="py-3 px-4 font-semibold">شماره همراه</th>
@@ -2014,18 +2136,25 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         <th className="py-3 px-4 font-semibold text-left">سفارش‌ها</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                       {customers.map((c) => (
-                        <tr key={c.phone} className="hover:bg-slate-50/70">
-                          <td className="py-3 px-4 font-bold text-slate-900">{c.name}</td>
-                          <td className="py-3 px-4 font-mono text-slate-600">{c.phone}</td>
-                          <td className="py-3 px-4 text-slate-600">
+                        <tr
+                          key={c.phone}
+                          className="hover:bg-slate-50/70 dark:hover:bg-slate-800/50"
+                        >
+                          <td className="py-3 px-4 font-bold text-slate-900 dark:text-white">
+                            {c.name}
+                          </td>
+                          <td className="py-3 px-4 font-mono text-slate-600 dark:text-slate-300">
+                            {c.phone}
+                          </td>
+                          <td className="py-3 px-4 text-slate-600 dark:text-slate-300">
                             {c.province} - {c.city}
                           </td>
-                          <td className="py-3 px-4 font-bold text-slate-800">
+                          <td className="py-3 px-4 font-bold text-slate-800 dark:text-slate-200">
                             {toPersianDigits(c.ordersCount)} سفارش
                           </td>
-                          <td className="py-3 px-4 font-bold text-teal-700">
+                          <td className="py-3 px-4 font-bold text-teal-700 dark:text-teal-400">
                             {formatPrice(c.totalSpent)}
                           </td>
                           <td className="py-3 px-4 text-left">
@@ -2036,7 +2165,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                 setOrderSearch(c.phone);
                                 setActiveTab('orders');
                               }}
-                              className="text-teal-700 hover:bg-teal-50 px-2.5 py-1 rounded-lg font-bold cursor-pointer"
+                              className="text-teal-600 dark:text-teal-400 hover:bg-teal-50 dark:hover:bg-teal-950/50 px-2.5 py-1 rounded-lg font-bold cursor-pointer"
                             >
                               مشاهده سوابق
                             </button>
@@ -2049,26 +2178,95 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </div>
             )}
 
-            {/* ==================== 8. SETTINGS & BACKUP ==================== */}
+            {/* ==================== 8. SETTINGS, THEME & BACKUP ==================== */}
             {activeTab === 'settings' && (
               <div className="space-y-6">
+                {/* 3-State Theme Selector Card */}
+                <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/90 dark:border-slate-800 p-5 shadow-sm space-y-4 text-xs">
+                  <div>
+                    <h2 className="font-extrabold text-base text-slate-900 dark:text-white">
+                      حالت نمایش و پوسته رابط کاربری (Dark Mode)
+                    </h2>
+                    <p className="text-slate-500 dark:text-slate-400 mt-0.5">
+                      انتخاب حالت روشن، حالت تیره یا هماهنگی خودکار با تنظیمات سیستم‌عامل کاربر
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    {(
+                      [
+                        {
+                          id: 'light',
+                          label: 'حالت روشن (Light)',
+                          desc: 'پوسته کلینیکال روشن',
+                          icon: <Sun className="w-4 h-4 text-amber-500" />,
+                        },
+                        {
+                          id: 'dark',
+                          label: 'حالت تیره (Dark)',
+                          desc: 'مناسب مطالعه در محیط کم‌نور',
+                          icon: <Moon className="w-4 h-4 text-teal-400" />,
+                        },
+                        {
+                          id: 'system',
+                          label: 'خودکار سیستم (System)',
+                          desc: 'هماهنگ با تنظیمات دستگاه',
+                          icon: <Monitor className="w-4 h-4 text-sky-500" />,
+                        },
+                      ] as const
+                    ).map((opt) => {
+                      const active = themePreference === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => onChangeThemePreference(opt.id)}
+                          className={`p-3.5 rounded-2xl border text-right transition-all cursor-pointer flex items-center gap-3 ${
+                            active
+                              ? 'border-teal-500 bg-teal-50/70 dark:bg-teal-950/50 ring-2 ring-teal-500/20'
+                              : 'border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/50 hover:border-teal-400'
+                          }`}
+                        >
+                          <span className="w-9 h-9 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700 flex items-center justify-center shrink-0">
+                            {opt.icon}
+                          </span>
+                          <div>
+                            <div className="font-bold text-slate-900 dark:text-white">
+                              {opt.label}
+                            </div>
+                            <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                              {opt.desc}
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* General Pharmacy Info Form */}
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
                     onUpdateSettings(settingsDraft);
                   }}
-                  className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs space-y-4 text-xs"
+                  className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/90 dark:border-slate-800 p-5 shadow-sm space-y-4 text-xs"
                 >
                   <div>
-                    <h2 className="font-bold text-base text-slate-900">تنظیمات عمومی داروخانه و ارسال</h2>
-                    <p className="text-xs text-slate-500 mt-0.5">
+                    <h2 className="font-extrabold text-base text-slate-900 dark:text-white">
+                      تنظیمات عمومی داروخانه و ارسال
+                    </h2>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                       اطلاعات هدر، فوتر، سقف ارسال رایگان و پیام اطلاع‌رسانی بالای سایت
                     </p>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label htmlFor="st-name" className="block font-semibold text-slate-700 mb-1">
+                      <label
+                        htmlFor="st-name"
+                        className="block font-semibold text-slate-700 dark:text-slate-300 mb-1"
+                      >
                         نام برند داروخانه
                       </label>
                       <input
@@ -2079,12 +2277,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         onChange={(e) =>
                           setSettingsDraft({ ...settingsDraft, storeName: e.target.value })
                         }
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 focus:outline-none focus:border-teal-600"
+                        className={INPUT_CLASS}
                       />
                     </div>
 
                     <div>
-                      <label htmlFor="st-tag" className="block font-semibold text-slate-700 mb-1">
+                      <label
+                        htmlFor="st-tag"
+                        className="block font-semibold text-slate-700 dark:text-slate-300 mb-1"
+                      >
                         عنوان فرعی
                       </label>
                       <input
@@ -2094,12 +2295,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         onChange={(e) =>
                           setSettingsDraft({ ...settingsDraft, tagline: e.target.value })
                         }
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 focus:outline-none focus:border-teal-600"
+                        className={INPUT_CLASS}
                       />
                     </div>
 
                     <div>
-                      <label htmlFor="st-pharm" className="block font-semibold text-slate-700 mb-1">
+                      <label
+                        htmlFor="st-pharm"
+                        className="block font-semibold text-slate-700 dark:text-slate-300 mb-1"
+                      >
                         نام دکتر داروساز (مسئول فنی)
                       </label>
                       <input
@@ -2109,12 +2313,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         onChange={(e) =>
                           setSettingsDraft({ ...settingsDraft, pharmacistName: e.target.value })
                         }
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 focus:outline-none focus:border-teal-600"
+                        className={INPUT_CLASS}
                       />
                     </div>
 
                     <div>
-                      <label htmlFor="st-lic" className="block font-semibold text-slate-700 mb-1">
+                      <label
+                        htmlFor="st-lic"
+                        className="block font-semibold text-slate-700 dark:text-slate-300 mb-1"
+                      >
                         شماره پروانه و نظام پزشکی
                       </label>
                       <input
@@ -2124,12 +2331,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         onChange={(e) =>
                           setSettingsDraft({ ...settingsDraft, licenseNumber: e.target.value })
                         }
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 focus:outline-none focus:border-teal-600"
+                        className={INPUT_CLASS}
                       />
                     </div>
 
                     <div>
-                      <label htmlFor="st-phone" className="block font-semibold text-slate-700 mb-1">
+                      <label
+                        htmlFor="st-phone"
+                        className="block font-semibold text-slate-700 dark:text-slate-300 mb-1"
+                      >
                         تلفن مشاوره و پشتیبانی
                       </label>
                       <input
@@ -2139,13 +2349,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         onChange={(e) =>
                           setSettingsDraft({ ...settingsDraft, phone: e.target.value })
                         }
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 font-mono focus:outline-none focus:border-teal-600"
+                        className={`${INPUT_CLASS} font-mono`}
                         dir="ltr"
                       />
                     </div>
 
                     <div>
-                      <label htmlFor="st-free" className="block font-semibold text-slate-700 mb-1">
+                      <label
+                        htmlFor="st-free"
+                        className="block font-semibold text-slate-700 dark:text-slate-300 mb-1"
+                      >
                         سقف ارسال رایگان (تومان)
                       </label>
                       <input
@@ -2159,12 +2372,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             freeShippingThreshold: Number(e.target.value) || 0,
                           })
                         }
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 focus:outline-none focus:border-teal-600"
+                        className={INPUT_CLASS}
                       />
                     </div>
 
                     <div className="sm:col-span-2">
-                      <label htmlFor="st-ann" className="block font-semibold text-slate-700 mb-1">
+                      <label
+                        htmlFor="st-ann"
+                        className="block font-semibold text-slate-700 dark:text-slate-300 mb-1"
+                      >
                         متن نوار اطلاع‌رسانی بالای سایت
                       </label>
                       <input
@@ -2174,12 +2390,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         onChange={(e) =>
                           setSettingsDraft({ ...settingsDraft, announcementText: e.target.value })
                         }
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 focus:outline-none focus:border-teal-600"
+                        className={INPUT_CLASS}
                       />
                     </div>
 
                     <div className="sm:col-span-2">
-                      <label htmlFor="st-addr" className="block font-semibold text-slate-700 mb-1">
+                      <label
+                        htmlFor="st-addr"
+                        className="block font-semibold text-slate-700 dark:text-slate-300 mb-1"
+                      >
                         نشانی داروخانه
                       </label>
                       <input
@@ -2189,7 +2408,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         onChange={(e) =>
                           setSettingsDraft({ ...settingsDraft, address: e.target.value })
                         }
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 focus:outline-none focus:border-teal-600"
+                        className={INPUT_CLASS}
                       />
                     </div>
                   </div>
@@ -2197,7 +2416,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   <div className="pt-2 flex justify-end">
                     <button
                       type="submit"
-                      className="bg-teal-600 hover:bg-teal-700 text-white px-5 py-2.5 rounded-xl font-bold flex items-center gap-1.5 cursor-pointer"
+                      className="bg-gradient-to-l from-teal-600 to-emerald-600 hover:from-teal-500 hover:to-emerald-500 text-white px-5 py-2.5 rounded-xl font-bold flex items-center gap-1.5 cursor-pointer shadow-md shadow-teal-600/20"
                     >
                       <Save className="w-4 h-4" />
                       <span>ذخیره تنظیمات فروشگاه</span>
@@ -2206,10 +2425,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 </form>
 
                 {/* Backup & Restore Card */}
-                <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs space-y-4 text-xs">
+                <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/90 dark:border-slate-800 p-5 shadow-sm space-y-4 text-xs">
                   <div>
-                    <h3 className="font-bold text-sm text-slate-900">پشتیبان‌گیری و مدیریت داده‌ها</h3>
-                    <p className="text-slate-500 mt-0.5">
+                    <h3 className="font-extrabold text-sm text-slate-900 dark:text-white">
+                      پشتیبان‌گیری و مدیریت داده‌ها
+                    </h3>
+                    <p className="text-slate-500 dark:text-slate-400 mt-0.5">
                       دانلود کامل اطلاعات محصولات، تصاویر، سفارش‌ها و تنظیمات در قالب فایل JSON یا بازیابی اطلاعات
                     </p>
                   </div>
@@ -2218,7 +2439,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     <button
                       type="button"
                       onClick={handleDownloadBackup}
-                      className="bg-slate-900 hover:bg-slate-800 text-white px-4 py-2.5 rounded-xl font-bold flex items-center gap-1.5 cursor-pointer"
+                      className="bg-slate-900 dark:bg-teal-600 hover:bg-slate-800 dark:hover:bg-teal-500 text-white px-4 py-2.5 rounded-xl font-bold flex items-center gap-1.5 cursor-pointer"
                     >
                       <Download className="w-4 h-4" />
                       <span>دانلود فایل پشتیبان (JSON)</span>
@@ -2227,7 +2448,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     <button
                       type="button"
                       onClick={() => backupInputRef.current?.click()}
-                      className="bg-slate-100 hover:bg-slate-200 text-slate-800 px-4 py-2.5 rounded-xl font-bold flex items-center gap-1.5 cursor-pointer"
+                      className="bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 px-4 py-2.5 rounded-xl font-bold flex items-center gap-1.5 cursor-pointer"
                     >
                       <Upload className="w-4 h-4" />
                       <span>بازیابی از فایل پشتیبان</span>
@@ -2243,11 +2464,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     <button
                       type="button"
                       onClick={() => {
-                        if (confirm('آیا مطمئن هستید که تمامی تغییرات به اطلاعات پیش‌فرض داروخانه بازنشانی شود؟')) {
+                        if (
+                          confirm(
+                            'آیا مطمئن هستید که تمامی تغییرات به اطلاعات پیش‌فرض داروخانه بازنشانی شود؟'
+                          )
+                        ) {
                           onResetDemoData();
                         }
                       }}
-                      className="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-4 py-2.5 rounded-xl font-bold flex items-center gap-1.5 cursor-pointer"
+                      className="bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-950/80 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 px-4 py-2.5 rounded-xl font-bold flex items-center gap-1.5 cursor-pointer"
                     >
                       <RotateCcw className="w-4 h-4" />
                       <span>بازنشانی به داده‌های پیش‌فرض</span>
@@ -2272,18 +2497,20 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       >
         <form onSubmit={handleSaveProduct} className="space-y-5 text-xs">
           {/* IMAGE UPLOAD & GALLERY MANAGER */}
-          <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/90 space-y-3">
+          <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/90 dark:border-slate-700 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <span className="font-bold text-slate-900 block">تصاویر محصول (اصلی و گالری)</span>
-                <span className="text-[11px] text-slate-500">
+                <span className="font-bold text-slate-900 dark:text-white block">
+                  تصاویر محصول (اصلی و گالری)
+                </span>
+                <span className="text-[11px] text-slate-500 dark:text-slate-400">
                   تصویر را از کامپیوتر/گوشی بکشید و رها کنید یا دکمه آپلود را بزنید (فشرده‌سازی خودکار)
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="bg-teal-600 hover:bg-teal-700 text-white px-3.5 py-2 rounded-xl font-bold flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                className="bg-teal-600 hover:bg-teal-500 text-white px-3.5 py-2 rounded-xl font-bold flex items-center gap-1.5 cursor-pointer shadow-xs"
               >
                 <ImagePlus className="w-4 h-4" />
                 <span>{isUploadingImage ? 'در حال پردازش...' : 'آپلود تصویر از دستگاه'}</span>
@@ -2313,12 +2540,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               onClick={() => fileInputRef.current?.click()}
               className={`border-2 border-dashed rounded-2xl p-4 text-center transition-colors cursor-pointer ${
                 isDraggingImage
-                  ? 'border-teal-600 bg-teal-50/70'
-                  : 'border-slate-300 bg-white hover:border-teal-500'
+                  ? 'border-teal-500 bg-teal-50/70 dark:bg-teal-950/50'
+                  : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 hover:border-teal-500'
               }`}
             >
-              <Upload className="w-6 h-6 text-teal-600 mx-auto mb-1.5" />
-              <p className="font-semibold text-slate-700">
+              <Upload className="w-6 h-6 text-teal-600 dark:text-teal-400 mx-auto mb-1.5" />
+              <p className="font-semibold text-slate-700 dark:text-slate-200">
                 برای انتخاب عکس کلیک کنید یا فایل‌های تصویر (JPG, PNG, WebP) را اینجا رها کنید
               </p>
               <p className="text-[11px] text-slate-400 mt-0.5">
@@ -2341,7 +2568,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       handleAddImageByUrl();
                     }
                   }}
-                  className="w-full bg-white border border-slate-200 rounded-xl py-2 pl-3 pr-8 text-xs font-mono focus:outline-none focus:border-teal-600"
+                  className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl py-2 pl-3 pr-8 text-xs font-mono focus:outline-none focus:border-teal-500"
                   dir="ltr"
                 />
                 <Link2 className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2" />
@@ -2349,14 +2576,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               <button
                 type="button"
                 onClick={handleAddImageByUrl}
-                className="bg-slate-200 hover:bg-slate-300 text-slate-800 px-3.5 py-2 rounded-xl font-semibold shrink-0 cursor-pointer"
+                className="bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-800 dark:text-slate-100 px-3.5 py-2 rounded-xl font-semibold shrink-0 cursor-pointer"
               >
                 افزودن لینک
               </button>
             </div>
 
             {imageUploadError && (
-              <div role="alert" className="text-rose-600 font-semibold text-[11px]">
+              <div
+                role="alert"
+                className="text-rose-600 dark:text-rose-400 font-semibold text-[11px]"
+              >
                 {imageUploadError}
               </div>
             )}
@@ -2364,7 +2594,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             {/* Gallery Thumbnails Preview */}
             {((productForm.images && productForm.images.length > 0) || productForm.image) && (
               <div className="pt-2">
-                <div className="text-[11px] text-slate-500 mb-2">
+                <div className="text-[11px] text-slate-500 dark:text-slate-400 mb-2">
                   روی هر تصویر کلیک کنید تا به عنوان <strong>تصویر اصلی</strong> انتخاب شود:
                 </div>
                 <div className="flex flex-wrap gap-3">
@@ -2379,7 +2609,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         <div
                           key={idx}
                           className={`relative w-20 h-20 rounded-xl overflow-hidden border-2 bg-white group ${
-                            isPrimary ? 'border-teal-600 ring-2 ring-teal-500/20' : 'border-slate-200'
+                            isPrimary
+                              ? 'border-teal-500 ring-2 ring-teal-500/20'
+                              : 'border-slate-200 dark:border-slate-700'
                           }`}
                         >
                           <img
@@ -2412,7 +2644,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           {/* Names */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label htmlFor="prd-name" className="block font-semibold text-slate-700 mb-1">
+              <label
+                htmlFor="prd-name"
+                className="block font-semibold text-slate-700 dark:text-slate-300 mb-1"
+              >
                 نام فارسی محصول *
               </label>
               <input
@@ -2422,11 +2657,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 value={productForm.name}
                 onChange={(e) => setProductForm({ ...productForm, name: e.target.value })}
                 placeholder="مثلاً: کپسول امگا ۳ بدون جیوه یوروویتال"
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 focus:outline-none focus:border-teal-600"
+                className={INPUT_CLASS}
               />
             </div>
             <div>
-              <label htmlFor="prd-en" className="block font-semibold text-slate-700 mb-1">
+              <label
+                htmlFor="prd-en"
+                className="block font-semibold text-slate-700 dark:text-slate-300 mb-1"
+              >
                 نام انگلیسی محصول
               </label>
               <input
@@ -2435,7 +2673,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 value={productForm.englishName}
                 onChange={(e) => setProductForm({ ...productForm, englishName: e.target.value })}
                 placeholder="Eurho Vital Omega-3 1000mg"
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 font-sans focus:outline-none focus:border-teal-600"
+                className={`${INPUT_CLASS} font-sans`}
                 dir="ltr"
               />
             </div>
@@ -2444,7 +2682,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           {/* Category, Subcategory, Brand */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label htmlFor="prd-cat" className="block font-semibold text-slate-700 mb-1">
+              <label
+                htmlFor="prd-cat"
+                className="block font-semibold text-slate-700 dark:text-slate-300 mb-1"
+              >
                 دسته‌بندی اصلی *
               </label>
               <select
@@ -2453,18 +2694,23 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 onChange={(e) =>
                   setProductForm({ ...productForm, category: e.target.value as ProductCategory })
                 }
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 focus:outline-none focus:border-teal-600"
+                className={INPUT_CLASS}
               >
-                {(Object.entries(CATEGORY_LABELS) as [ProductCategory, string][]).map(([id, label]) => (
-                  <option key={id} value={id}>
-                    {label}
-                  </option>
-                ))}
+                {(Object.entries(CATEGORY_LABELS) as [ProductCategory, string][]).map(
+                  ([id, label]) => (
+                    <option key={id} value={id}>
+                      {label}
+                    </option>
+                  )
+                )}
               </select>
             </div>
 
             <div>
-              <label htmlFor="prd-subcat" className="block font-semibold text-slate-700 mb-1">
+              <label
+                htmlFor="prd-subcat"
+                className="block font-semibold text-slate-700 dark:text-slate-300 mb-1"
+              >
                 زیردسته تخصصی
               </label>
               <input
@@ -2473,12 +2719,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 value={productForm.subcategory}
                 onChange={(e) => setProductForm({ ...productForm, subcategory: e.target.value })}
                 placeholder="مثلاً: تقویت سیستم ایمنی"
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 focus:outline-none focus:border-teal-600"
+                className={INPUT_CLASS}
               />
             </div>
 
             <div>
-              <label htmlFor="prd-brand" className="block font-semibold text-slate-700 mb-1">
+              <label
+                htmlFor="prd-brand"
+                className="block font-semibold text-slate-700 dark:text-slate-300 mb-1"
+              >
                 برند سازنده *
               </label>
               <input
@@ -2488,7 +2737,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 value={productForm.brand}
                 onChange={(e) => setProductForm({ ...productForm, brand: e.target.value })}
                 placeholder="مثلاً: یوروویتال (Eurho Vital)"
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 focus:outline-none focus:border-teal-600"
+                className={INPUT_CLASS}
               />
             </div>
           </div>
@@ -2496,7 +2745,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           {/* Pricing & Stock */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label htmlFor="prd-price" className="block font-semibold text-slate-700 mb-1">
+              <label
+                htmlFor="prd-price"
+                className="block font-semibold text-slate-700 dark:text-slate-300 mb-1"
+              >
                 قیمت اصلی (تومان) *
               </label>
               <input
@@ -2506,15 +2758,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 min={1000}
                 value={productForm.price}
                 onChange={(e) => setProductForm({ ...productForm, price: Number(e.target.value) })}
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 focus:outline-none focus:border-teal-600"
+                className={INPUT_CLASS}
               />
             </div>
 
             <div>
-              <label htmlFor="prd-disc" className="block font-semibold text-slate-700 mb-1">
+              <label
+                htmlFor="prd-disc"
+                className="block font-semibold text-slate-700 dark:text-slate-300 mb-1"
+              >
                 قیمت با تخفیف (اختیاری)
                 {liveDiscountPercent > 0 && (
-                  <span className="mr-1.5 text-[10px] bg-rose-50 text-rose-600 px-1.5 py-0.5 rounded font-bold">
+                  <span className="mr-1.5 text-[10px] bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 px-1.5 py-0.5 rounded font-bold">
                     {toPersianDigits(liveDiscountPercent)}٪ تخفیف
                   </span>
                 )}
@@ -2531,12 +2786,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   })
                 }
                 placeholder="خالی = بدون تخفیف"
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 focus:outline-none focus:border-teal-600"
+                className={INPUT_CLASS}
               />
             </div>
 
             <div>
-              <label htmlFor="prd-stock" className="block font-semibold text-slate-700 mb-1">
+              <label
+                htmlFor="prd-stock"
+                className="block font-semibold text-slate-700 dark:text-slate-300 mb-1"
+              >
                 موجودی انبار (عدد) *
               </label>
               <input
@@ -2546,15 +2804,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 min={0}
                 value={productForm.stock}
                 onChange={(e) => setProductForm({ ...productForm, stock: Number(e.target.value) })}
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 focus:outline-none focus:border-teal-600"
+                className={INPUT_CLASS}
               />
             </div>
           </div>
 
-          {/* Pharmaceutical Specs: Dosage, Country, Expiry, IRC, SKU */}
+          {/* Pharmaceutical Specs */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label htmlFor="prd-form" className="block font-semibold text-slate-700 mb-1">
+              <label
+                htmlFor="prd-form"
+                className="block font-semibold text-slate-700 dark:text-slate-300 mb-1"
+              >
                 شکل و بسته‌بندی دارویی
               </label>
               <input
@@ -2563,12 +2824,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 value={productForm.dosageForm}
                 onChange={(e) => setProductForm({ ...productForm, dosageForm: e.target.value })}
                 placeholder="قرص، کپسول ۶۰ عددی، شربت..."
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 focus:outline-none focus:border-teal-600"
+                className={INPUT_CLASS}
               />
             </div>
 
             <div>
-              <label htmlFor="prd-country" className="block font-semibold text-slate-700 mb-1">
+              <label
+                htmlFor="prd-country"
+                className="block font-semibold text-slate-700 dark:text-slate-300 mb-1"
+              >
                 کشور سازنده / تحت لیسانس
               </label>
               <input
@@ -2579,12 +2843,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   setProductForm({ ...productForm, countryOfOrigin: e.target.value })
                 }
                 placeholder="ایران، آلمان، سوئیس..."
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 focus:outline-none focus:border-teal-600"
+                className={INPUT_CLASS}
               />
             </div>
 
             <div>
-              <label htmlFor="prd-exp" className="block font-semibold text-slate-700 mb-1">
+              <label
+                htmlFor="prd-exp"
+                className="block font-semibold text-slate-700 dark:text-slate-300 mb-1"
+              >
                 تاریخ انقضا / گارانتی
               </label>
               <input
@@ -2593,14 +2860,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 value={productForm.expiryDate || ''}
                 onChange={(e) => setProductForm({ ...productForm, expiryDate: e.target.value })}
                 placeholder="مثلاً ۱۴۰۷/۰۹"
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 focus:outline-none focus:border-teal-600"
+                className={INPUT_CLASS}
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label htmlFor="prd-irc" className="block font-semibold text-slate-700 mb-1">
+              <label
+                htmlFor="prd-irc"
+                className="block font-semibold text-slate-700 dark:text-slate-300 mb-1"
+              >
                 کد اصالت سازمان غذا و دارو (IRC)
               </label>
               <input
@@ -2608,13 +2878,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 type="text"
                 value={productForm.ircCode}
                 onChange={(e) => setProductForm({ ...productForm, ircCode: e.target.value })}
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 font-mono focus:outline-none focus:border-teal-600"
+                className={`${INPUT_CLASS} font-mono`}
                 dir="ltr"
               />
             </div>
 
             <div>
-              <label htmlFor="prd-sku" className="block font-semibold text-slate-700 mb-1">
+              <label
+                htmlFor="prd-sku"
+                className="block font-semibold text-slate-700 dark:text-slate-300 mb-1"
+              >
                 شناسه قفسه انبار (SKU)
               </label>
               <input
@@ -2622,15 +2895,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 type="text"
                 value={productForm.sku}
                 onChange={(e) => setProductForm({ ...productForm, sku: e.target.value })}
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 font-mono focus:outline-none focus:border-teal-600"
+                className={`${INPUT_CLASS} font-mono`}
                 dir="ltr"
               />
             </div>
           </div>
 
           {/* Toggles */}
-          <fieldset className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200/80">
-            <legend className="text-[11px] font-bold text-slate-700 px-1">
+          <fieldset className="p-3.5 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200/80 dark:border-slate-700">
+            <legend className="text-[11px] font-bold text-slate-700 dark:text-slate-300 px-1">
               وضعیت نمایش و برچسب‌های داروخانه
             </legend>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
@@ -2640,7 +2913,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   checked={productForm.isActive !== false}
                   onChange={(e) => setProductForm({ ...productForm, isActive: e.target.checked })}
                 />
-                <span className="font-medium text-slate-700">فعال در فروشگاه</span>
+                <span className="font-medium text-slate-700 dark:text-slate-200">
+                  فعال در فروشگاه
+                </span>
               </label>
 
               <label className="flex items-center gap-2 cursor-pointer">
@@ -2651,7 +2926,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     setProductForm({ ...productForm, isSpecialOffer: e.target.checked })
                   }
                 />
-                <span className="font-medium text-slate-700">پیشنهاد شگفت‌انگیز</span>
+                <span className="font-medium text-slate-700 dark:text-slate-200">
+                  پیشنهاد شگفت‌انگیز
+                </span>
               </label>
 
               <label className="flex items-center gap-2 cursor-pointer">
@@ -2660,7 +2937,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   checked={Boolean(productForm.isPopular)}
                   onChange={(e) => setProductForm({ ...productForm, isPopular: e.target.checked })}
                 />
-                <span className="font-medium text-slate-700">کالای پرفروش</span>
+                <span className="font-medium text-slate-700 dark:text-slate-200">کالای پرفروش</span>
               </label>
 
               <label className="flex items-center gap-2 cursor-pointer">
@@ -2671,28 +2948,38 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     setProductForm({ ...productForm, requiresPrescription: e.target.checked })
                   }
                 />
-                <span className="font-medium text-amber-800">نیازمند نسخه پزشک</span>
+                <span className="font-medium text-amber-800 dark:text-amber-300">
+                  نیازمند نسخه پزشک
+                </span>
               </label>
             </div>
           </fieldset>
 
-          {/* Descriptions & Instructions */}
+          {/* Descriptions */}
           <div>
-            <label htmlFor="prd-short" className="block font-semibold text-slate-700 mb-1">
+            <label
+              htmlFor="prd-short"
+              className="block font-semibold text-slate-700 dark:text-slate-300 mb-1"
+            >
               خلاصه ویژگی‌ها (نمایش بالای صفحه محصول)
             </label>
             <input
               id="prd-short"
               type="text"
               value={productForm.shortDescription}
-              onChange={(e) => setProductForm({ ...productForm, shortDescription: e.target.value })}
+              onChange={(e) =>
+                setProductForm({ ...productForm, shortDescription: e.target.value })
+              }
               placeholder="توضیح کوتاه یک‌خطی درباره کاربرد اصلی فرآورده..."
-              className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 focus:outline-none focus:border-teal-600"
+              className={INPUT_CLASS}
             />
           </div>
 
           <div>
-            <label htmlFor="prd-desc" className="block font-semibold text-slate-700 mb-1">
+            <label
+              htmlFor="prd-desc"
+              className="block font-semibold text-slate-700 dark:text-slate-300 mb-1"
+            >
               توضیحات علمی و تخصصی کامل
             </label>
             <textarea
@@ -2701,13 +2988,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               value={productForm.description}
               onChange={(e) => setProductForm({ ...productForm, description: e.target.value })}
               placeholder="شرح کامل مکانیسم اثر، مزایا و موارد مصرف..."
-              className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 focus:outline-none focus:border-teal-600"
+              className={INPUT_CLASS}
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label htmlFor="prd-usage" className="block font-semibold text-slate-700 mb-1">
+              <label
+                htmlFor="prd-usage"
+                className="block font-semibold text-slate-700 dark:text-slate-300 mb-1"
+              >
                 نحوه و مقدار مصرف
               </label>
               <textarea
@@ -2717,12 +3007,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 onChange={(e) =>
                   setProductForm({ ...productForm, usageInstructions: e.target.value })
                 }
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 focus:outline-none focus:border-teal-600"
+                className={INPUT_CLASS}
               />
             </div>
 
             <div>
-              <label htmlFor="prd-warn" className="block font-semibold text-slate-700 mb-1">
+              <label
+                htmlFor="prd-warn"
+                className="block font-semibold text-slate-700 dark:text-slate-300 mb-1"
+              >
                 هشدارها و موارد احتیاط (اختیاری)
               </label>
               <textarea
@@ -2731,14 +3024,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 value={productForm.warnings || ''}
                 onChange={(e) => setProductForm({ ...productForm, warnings: e.target.value })}
                 placeholder="موارد منع مصرف یا تداخل دارویی..."
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 focus:outline-none focus:border-teal-600"
+                className={INPUT_CLASS}
               />
             </div>
           </div>
 
           {/* Ingredients Tag Builder */}
           <div>
-            <label htmlFor="prd-ing" className="block font-semibold text-slate-700 mb-1">
+            <label
+              htmlFor="prd-ing"
+              className="block font-semibold text-slate-700 dark:text-slate-300 mb-1"
+            >
               ترکیبات و مواد موثره
             </label>
             <div className="flex gap-2">
@@ -2754,12 +3050,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   }
                 }}
                 placeholder="نام ماده موثره را بنویسید و افزودن را بزنید (با ویرگول هم جدا می‌شود)"
-                className="flex-1 bg-slate-50 border border-slate-200 rounded-xl p-2.5 focus:outline-none focus:border-teal-600"
+                className={INPUT_CLASS}
               />
               <button
                 type="button"
                 onClick={handleAddIngredient}
-                className="bg-slate-200 hover:bg-slate-300 text-slate-800 px-3.5 rounded-xl font-semibold cursor-pointer"
+                className="bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-800 dark:text-slate-100 px-3.5 rounded-xl font-semibold shrink-0 cursor-pointer"
               >
                 افزودن ترکیب
               </button>
@@ -2769,7 +3065,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 {productForm.ingredients.map((ing, i) => (
                   <span
                     key={i}
-                    className="inline-flex items-center gap-1 bg-teal-50 text-teal-800 border border-teal-200 px-2.5 py-1 rounded-lg text-[11px] font-medium"
+                    className="inline-flex items-center gap-1 bg-teal-50 dark:bg-teal-950/60 text-teal-800 dark:text-teal-300 border border-teal-200 dark:border-teal-800 px-2.5 py-1 rounded-lg text-[11px] font-medium"
                   >
                     {ing}
                     <button
@@ -2780,7 +3076,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           ingredients: prev.ingredients.filter((_, idx) => idx !== i),
                         }))
                       }
-                      className="text-teal-600 hover:text-rose-600 cursor-pointer"
+                      className="text-teal-600 dark:text-teal-400 hover:text-rose-600 cursor-pointer"
                     >
                       <X className="w-3 h-3" />
                     </button>
@@ -2790,17 +3086,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             )}
           </div>
 
-          <div className="pt-3 border-t border-slate-200 flex items-center justify-end gap-2.5">
+          <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-2.5">
             <button
               type="button"
               onClick={() => setIsProductModalOpen(false)}
-              className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 font-semibold cursor-pointer"
+              className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 font-semibold cursor-pointer"
             >
               انصراف
             </button>
             <button
               type="submit"
-              className="px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold flex items-center gap-1.5 shadow-sm cursor-pointer"
+              className="px-5 py-2.5 rounded-xl bg-gradient-to-l from-teal-600 to-emerald-600 hover:from-teal-500 hover:to-emerald-500 text-white font-bold flex items-center gap-1.5 shadow-md shadow-teal-600/20 cursor-pointer"
             >
               <Save className="w-4 h-4" />
               <span>{editingProductId ? 'ذخیره تغییرات محصول' : 'ثبت محصول در داروخانه'}</span>
@@ -2819,17 +3115,20 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       >
         {deleteConfirmProduct && (
           <div className="space-y-4 text-xs">
-            <p className="text-slate-600 leading-relaxed">
+            <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
               آیا از حذف کامل محصول{' '}
-              <strong className="text-slate-900">«{deleteConfirmProduct.name}»</strong> از انبار
-              اطمینان دارید؟ (در صورت نیاز به عدم نمایش موقت، می‌توانید وضعیت نمایش را مخفی کنید.)
+              <strong className="text-slate-900 dark:text-white">
+                «{deleteConfirmProduct.name}»
+              </strong>{' '}
+              از انبار اطمینان دارید؟ (در صورت نیاز به عدم نمایش موقت، می‌توانید وضعیت نمایش را مخفی
+              کنید.)
             </p>
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 autoFocus
                 onClick={() => setDeleteConfirmProduct(null)}
-                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold cursor-pointer"
               >
                 انصراف
               </button>
@@ -2839,7 +3138,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   onDeleteProduct(deleteConfirmProduct.id);
                   setDeleteConfirmProduct(null);
                 }}
-                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold cursor-pointer"
               >
                 بله، حذف شود
               </button>
@@ -2859,25 +3158,31 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       >
         {selectedOrder && (
           <div className="printable-invoice space-y-5 text-xs">
-            {/* Print-only Pharmacy Header */}
-            <div className="border-b border-slate-200 pb-3 flex items-center justify-between">
+            {/* Header */}
+            <div className="border-b border-slate-200 dark:border-slate-800 pb-3 flex items-center justify-between">
               <div>
-                <div className="font-black text-sm text-slate-900">
+                <div className="font-black text-sm text-slate-900 dark:text-white">
                   فاکتور رسمی {settings.storeName} ({settings.tagline})
                 </div>
-                <div className="text-[11px] text-slate-500 mt-0.5">{settings.address}</div>
+                <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                  {settings.address}
+                </div>
               </div>
               <div className="text-left font-mono">
-                <div className="font-bold text-slate-900">{selectedOrder.orderNumber}</div>
-                <div className="text-[11px] text-slate-500">{selectedOrder.date}</div>
+                <div className="font-bold text-slate-900 dark:text-white">
+                  {selectedOrder.orderNumber}
+                </div>
+                <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                  {selectedOrder.date}
+                </div>
               </div>
             </div>
 
             {/* Workflow Status Bar */}
-            <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-3 no-print">
+            <div className="p-4 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200/80 dark:border-slate-700 space-y-3 no-print">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <span className="text-slate-500">وضعیت فعلی:</span>
+                  <span className="text-slate-500 dark:text-slate-400">وضعیت فعلی:</span>
                   <span
                     className={`px-2.5 py-1 rounded-full font-bold border ${
                       ORDER_STATUS_META[selectedOrder.status].badgeClass
@@ -2895,7 +3200,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         const next = getNextOrderStatus(selectedOrder.status);
                         if (next) onUpdateOrder(selectedOrder.id, { status: next });
                       }}
-                      className="bg-teal-600 hover:bg-teal-700 text-white px-3.5 py-1.5 rounded-xl font-bold flex items-center gap-1 cursor-pointer"
+                      className="bg-teal-600 hover:bg-teal-500 text-white px-3.5 py-1.5 rounded-xl font-bold flex items-center gap-1 cursor-pointer"
                     >
                       <span>
                         انتقال به مرحله «
@@ -2917,7 +3222,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           onUpdateOrder(selectedOrder.id, { status: 'canceled' });
                         }
                       }}
-                      className="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-3 py-1.5 rounded-xl font-semibold cursor-pointer"
+                      className="bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 px-3 py-1.5 rounded-xl font-semibold cursor-pointer"
                     >
                       لغو سفارش و برگشت به انبار
                     </button>
@@ -2928,12 +3233,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
             {/* Customer & Payment Details */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="p-4 rounded-2xl border border-slate-200 space-y-2">
-                <div className="font-bold text-slate-900 flex items-center gap-1.5">
-                  <MapPin className="w-4 h-4 text-teal-600" />
+              <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-2">
+                <div className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                  <MapPin className="w-4 h-4 text-teal-600 dark:text-teal-400" />
                   <span>مشخصات گیرنده و نشانی ارسال</span>
                 </div>
-                <div className="text-slate-700 space-y-1 leading-relaxed">
+                <div className="text-slate-700 dark:text-slate-300 space-y-1 leading-relaxed">
                   <div>
                     نام گیرنده: <strong>{selectedOrder.address.recipientName}</strong>
                   </div>
@@ -2941,7 +3246,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     <span>تلفن تماس:</span>
                     <a
                       href={`tel:${selectedOrder.address.phone}`}
-                      className="font-mono font-bold text-teal-700 hover:underline"
+                      className="font-mono font-bold text-teal-700 dark:text-teal-400 hover:underline"
                     >
                       {selectedOrder.address.phone}
                     </a>
@@ -2959,12 +3264,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 </div>
               </div>
 
-              <div className="p-4 rounded-2xl border border-slate-200 space-y-2">
-                <div className="font-bold text-slate-900 flex items-center gap-1.5">
-                  <CreditCard className="w-4 h-4 text-teal-600" />
+              <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-2">
+                <div className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                  <CreditCard className="w-4 h-4 text-teal-600 dark:text-teal-400" />
                   <span>اطلاعات پرداخت و ارسال</span>
                 </div>
-                <div className="text-slate-700 space-y-1 leading-relaxed">
+                <div className="text-slate-700 dark:text-slate-300 space-y-1 leading-relaxed">
                   <div>
                     درگاه پرداخت:{' '}
                     <strong>
@@ -2990,7 +3295,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   </div>
                   <div>
                     کد رهگیری مرسوله:{' '}
-                    <span className="font-mono font-bold text-slate-900">
+                    <span className="font-mono font-bold text-slate-900 dark:text-white">
                       {selectedOrder.shippingTrackingCode || 'ثبت نشده'}
                     </span>
                   </div>
@@ -2999,9 +3304,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             </div>
 
             {/* Order Items Table */}
-            <div className="border border-slate-200 rounded-2xl overflow-hidden">
+            <div className="border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden">
               <table className="w-full text-right text-xs">
-                <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
+                <thead className="bg-slate-50 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700">
                   <tr>
                     <th className="py-2.5 px-3 font-semibold">شرح کالا</th>
                     <th className="py-2.5 px-3 font-semibold">تعداد</th>
@@ -3009,7 +3314,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     <th className="py-2.5 px-3 font-semibold text-left">جمع ردیف</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {selectedOrder.items.map((item, idx) => (
                     <tr key={idx}>
                       <td className="py-2.5 px-3">
@@ -3017,10 +3322,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           <img
                             src={item.image}
                             alt={item.productName}
-                            className="w-9 h-9 rounded-lg object-cover border border-slate-200 no-print"
+                            className="w-9 h-9 rounded-lg object-cover border border-slate-200 dark:border-slate-700 bg-white no-print"
                           />
                           <div>
-                            <div className="font-bold text-slate-900">{item.productName}</div>
+                            <div className="font-bold text-slate-900 dark:text-white">
+                              {item.productName}
+                            </div>
                             {(item.ircCode || item.sku) && (
                               <div className="text-[10px] text-slate-400 font-mono">
                                 {item.ircCode ? `IRC: ${item.ircCode}` : ''}{' '}
@@ -3034,7 +3341,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         {toPersianDigits(item.quantity)} عدد
                       </td>
                       <td className="py-2.5 px-3">{formatPrice(item.priceAtPurchase)}</td>
-                      <td className="py-2.5 px-3 text-left font-bold text-slate-900">
+                      <td className="py-2.5 px-3 text-left font-bold text-slate-900 dark:text-white">
                         {formatPrice(item.priceAtPurchase * item.quantity)}
                       </td>
                     </tr>
@@ -3042,12 +3349,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 </tbody>
               </table>
 
-              <div className="bg-slate-50 p-3.5 border-t border-slate-200 space-y-1.5">
-                <div className="flex justify-between text-slate-600">
+              <div className="bg-slate-50 dark:bg-slate-800/60 p-3.5 border-t border-slate-200 dark:border-slate-700 space-y-1.5">
+                <div className="flex justify-between text-slate-600 dark:text-slate-300">
                   <span>جمع کل اقلام:</span>
                   <span>{formatPrice(selectedOrder.totalProductsPrice)}</span>
                 </div>
-                <div className="flex justify-between text-slate-600">
+                <div className="flex justify-between text-slate-600 dark:text-slate-300">
                   <span>هزینه ارسال:</span>
                   <span>
                     {selectedOrder.shippingCost === 0
@@ -3056,25 +3363,30 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   </span>
                 </div>
                 {selectedOrder.discountAmount > 0 && (
-                  <div className="flex justify-between text-teal-700 font-semibold">
+                  <div className="flex justify-between text-teal-700 dark:text-teal-400 font-semibold">
                     <span>
                       تخفیف {selectedOrder.couponCode ? `(${selectedOrder.couponCode})` : ''}:
                     </span>
                     <span>- {formatPrice(selectedOrder.discountAmount)}</span>
                   </div>
                 )}
-                <div className="flex justify-between text-sm font-black text-slate-900 pt-1.5 border-t border-slate-200">
+                <div className="flex justify-between text-sm font-black text-slate-900 dark:text-white pt-1.5 border-t border-slate-200 dark:border-slate-700">
                   <span>مبلغ نهایی پرداخت‌شده:</span>
-                  <span className="text-teal-700">{formatPrice(selectedOrder.finalAmount)}</span>
+                  <span className="text-teal-700 dark:text-teal-400">
+                    {formatPrice(selectedOrder.finalAmount)}
+                  </span>
                 </div>
               </div>
             </div>
 
             {/* Admin Tracking Code & Notes Form */}
-            <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-3 no-print">
+            <div className="p-4 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-3 no-print">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label htmlFor="ord-track" className="block font-semibold text-slate-700 mb-1">
+                  <label
+                    htmlFor="ord-track"
+                    className="block font-semibold text-slate-700 dark:text-slate-300 mb-1"
+                  >
                     کد رهگیری مرسوله / بارکد پستی
                   </label>
                   <input
@@ -3083,13 +3395,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     value={orderTrackingDraft}
                     onChange={(e) => setOrderTrackingDraft(e.target.value)}
                     placeholder="مثلاً POST-IR-2938471..."
-                    className="w-full bg-white border border-slate-200 rounded-xl p-2.5 font-mono focus:outline-none focus:border-teal-600"
+                    className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 font-mono focus:outline-none focus:border-teal-500"
                     dir="ltr"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="ord-note" className="block font-semibold text-slate-700 mb-1">
+                  <label
+                    htmlFor="ord-note"
+                    className="block font-semibold text-slate-700 dark:text-slate-300 mb-1"
+                  >
                     یادداشت داخلی داروخانه
                   </label>
                   <input
@@ -3098,7 +3413,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     value={orderNotesDraft}
                     onChange={(e) => setOrderNotesDraft(e.target.value)}
                     placeholder="یادداشت کنترل اصالت یا هماهنگی ارسال..."
-                    className="w-full bg-white border border-slate-200 rounded-xl p-2.5 focus:outline-none focus:border-teal-600"
+                    className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 focus:outline-none focus:border-teal-500"
                   />
                 </div>
               </div>
@@ -3107,7 +3422,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 <button
                   type="button"
                   onClick={() => window.print()}
-                  className="bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 px-4 py-2 rounded-xl font-bold flex items-center gap-1.5 cursor-pointer"
+                  className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 px-4 py-2 rounded-xl font-bold flex items-center gap-1.5 cursor-pointer"
                 >
                   <Printer className="w-4 h-4" />
                   <span>چاپ فاکتور و برچسب پستی</span>
@@ -3122,7 +3437,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     });
                     setSelectedOrderId(null);
                   }}
-                  className="bg-teal-600 hover:bg-teal-700 text-white px-5 py-2 rounded-xl font-bold flex items-center gap-1.5 cursor-pointer"
+                  className="bg-gradient-to-l from-teal-600 to-emerald-600 hover:from-teal-500 hover:to-emerald-500 text-white px-5 py-2 rounded-xl font-bold flex items-center gap-1.5 cursor-pointer shadow-sm"
                 >
                   <Save className="w-4 h-4" />
                   <span>ذخیره اطلاعات سفارش</span>
@@ -3147,8 +3462,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       >
         {selectedPrescription && (
           <div className="space-y-4 text-xs">
-            {/* Zoomable Prescription Image */}
-            <div className="rounded-2xl overflow-hidden border border-slate-200 bg-slate-900/5">
+            <div className="rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-900/5 dark:bg-slate-950">
               <img
                 src={selectedPrescription.prescriptionImage}
                 alt={`نسخه ${selectedPrescription.patientName}`}
@@ -3157,41 +3471,43 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   isRxImageZoomed ? 'max-h-none object-contain' : 'max-h-72 object-contain'
                 }`}
               />
-              <div className="px-3 py-1.5 bg-slate-100 text-[11px] text-slate-500 text-center">
+              <div className="px-3 py-1.5 bg-slate-100 dark:bg-slate-800 text-[11px] text-slate-500 dark:text-slate-400 text-center">
                 برای بزرگ‌نمایی یا کوچک‌نمایی تصویر نسخه روی آن کلیک کنید
               </div>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 p-3.5 bg-slate-50 rounded-2xl border border-slate-200">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 p-3.5 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-700">
               <div>
                 <span className="text-slate-400 block text-[11px]">نام بیمار</span>
-                <strong className="text-slate-900">{selectedPrescription.patientName}</strong>
+                <strong className="text-slate-900 dark:text-white">
+                  {selectedPrescription.patientName}
+                </strong>
               </div>
               <div>
                 <span className="text-slate-400 block text-[11px]">شماره تماس</span>
                 <a
                   href={`tel:${selectedPrescription.patientPhone}`}
-                  className="font-mono font-bold text-teal-700"
+                  className="font-mono font-bold text-teal-700 dark:text-teal-400"
                 >
                   {selectedPrescription.patientPhone}
                 </a>
               </div>
               <div>
                 <span className="text-slate-400 block text-[11px]">کد ملی</span>
-                <strong className="font-mono text-slate-900">
+                <strong className="font-mono text-slate-900 dark:text-white">
                   {selectedPrescription.nationalCode || 'ثبت نشده'}
                 </strong>
               </div>
               <div>
                 <span className="text-slate-400 block text-[11px]">نوع بیمه</span>
-                <strong className="text-slate-900">
+                <strong className="text-slate-900 dark:text-white">
                   {INSURANCE_LABELS[selectedPrescription.insuranceType]}
                 </strong>
               </div>
             </div>
 
             {selectedPrescription.notes && (
-              <div className="p-3 bg-amber-50/70 border border-amber-200 rounded-xl text-amber-950">
+              <div className="p-3 bg-amber-50/70 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-xl text-amber-950 dark:text-amber-200">
                 <strong>توضیحات بیمار:</strong> {selectedPrescription.notes}
               </div>
             )}
@@ -3206,18 +3522,21 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 });
                 setSelectedPrescriptionId(null);
               }}
-              className="space-y-3 pt-2 border-t border-slate-200"
+              className="space-y-3 pt-2 border-t border-slate-200 dark:border-slate-800"
             >
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label htmlFor="rx-status" className="block font-semibold text-slate-700 mb-1">
+                  <label
+                    htmlFor="rx-status"
+                    className="block font-semibold text-slate-700 dark:text-slate-300 mb-1"
+                  >
                     وضعیت نسخه
                   </label>
                   <select
                     id="rx-status"
                     value={rxStatusDraft}
                     onChange={(e) => setRxStatusDraft(e.target.value as PrescriptionStatus)}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 focus:outline-none focus:border-teal-600"
+                    className={INPUT_CLASS}
                   >
                     <option value="pending_review">در انتظار بررسی</option>
                     <option value="pricing">در حال استعلام بیمه و قیمت‌گذاری</option>
@@ -3227,7 +3546,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 </div>
 
                 <div>
-                  <label htmlFor="rx-price" className="block font-semibold text-slate-700 mb-1">
+                  <label
+                    htmlFor="rx-price"
+                    className="block font-semibold text-slate-700 dark:text-slate-300 mb-1"
+                  >
                     سهم قابل پرداخت بیمار (تومان - اختیاری)
                   </label>
                   <input
@@ -3237,13 +3559,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     value={rxPriceDraft}
                     onChange={(e) => setRxPriceDraft(e.target.value)}
                     placeholder="مثلاً 380000"
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 focus:outline-none focus:border-teal-600"
+                    className={INPUT_CLASS}
                   />
                 </div>
               </div>
 
               <div>
-                <label htmlFor="rx-notes" className="block font-semibold text-slate-700 mb-1">
+                <label
+                  htmlFor="rx-notes"
+                  className="block font-semibold text-slate-700 dark:text-slate-300 mb-1"
+                >
                   پاسخ و راهنمایی دکتر داروساز (نمایش به بیمار در بخش پیگیری)
                 </label>
                 <textarea
@@ -3252,7 +3577,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   value={rxNotesDraft}
                   onChange={(e) => setRxNotesDraft(e.target.value)}
                   placeholder="مثلاً: نسخه در سامانه بیمه تایید شد و تمامی اقلام موجود است..."
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 focus:outline-none focus:border-teal-600"
+                  className={INPUT_CLASS}
                 />
               </div>
 
@@ -3260,13 +3585,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 <button
                   type="button"
                   onClick={() => setSelectedPrescriptionId(null)}
-                  className="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 font-semibold cursor-pointer"
+                  className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-semibold cursor-pointer"
                 >
                   بستن
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold flex items-center gap-1.5 cursor-pointer"
+                  className="px-5 py-2 rounded-xl bg-gradient-to-l from-teal-600 to-emerald-600 hover:from-teal-500 hover:to-emerald-500 text-white font-bold flex items-center gap-1.5 cursor-pointer"
                 >
                   <Save className="w-4 h-4" />
                   <span>ثبت نتیجه بررسی نسخه</span>

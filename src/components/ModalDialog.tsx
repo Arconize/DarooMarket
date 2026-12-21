@@ -54,9 +54,12 @@ export const ModalDialog: React.FC<ModalDialogProps> = ({
 
     dialog.addEventListener('close', handleNativeClose);
 
-    // Fallback light-dismiss for browsers without declarative closedby support
     let removeFallback: (() => void) | undefined;
-    if (closedBy === 'any' && typeof HTMLDialogElement !== 'undefined' && !('closedBy' in HTMLDialogElement.prototype)) {
+    if (
+      closedBy === 'any' &&
+      typeof HTMLDialogElement !== 'undefined' &&
+      !('closedBy' in HTMLDialogElement.prototype)
+    ) {
       const isOutside = (e: PointerEvent) => {
         const rect = dialog.getBoundingClientRect();
         return (
@@ -96,23 +99,33 @@ export const ModalDialog: React.FC<ModalDialogProps> = ({
       ref={dialogRef}
       aria-labelledby={titleId}
       dir="rtl"
-      className={`w-[calc(100vw-1.5rem)] sm:w-[calc(100vw-2.5rem)] ${maxWidthClass} rounded-2xl focus:outline-none`}
+      className={`w-[calc(100vw-1.5rem)] sm:w-[calc(100vw-2.5rem)] ${maxWidthClass} rounded-3xl focus:outline-none`}
       {...({ closedby: closedBy } as Record<string, string>)}
     >
-      <div className="bg-white rounded-2xl shadow-2xl border border-slate-200/90 overflow-hidden flex flex-col max-h-[90dvh] text-slate-800">
+      <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl shadow-slate-950/30 border border-slate-200/90 dark:border-slate-800 overflow-hidden flex flex-col max-h-[90dvh] text-slate-800 dark:text-slate-100">
+        {/* Top Accent Line */}
+        <div className="h-1 w-full bg-gradient-to-l from-teal-500 via-emerald-500 to-cyan-500 shrink-0 no-print" />
+
         {/* Header */}
-        <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-slate-100 bg-white shrink-0 no-print">
-          <div className="flex items-center gap-2.5 min-w-0">
+        <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/90 shrink-0 no-print">
+          <div className="flex items-center gap-3 min-w-0">
             {icon && (
-              <div className="w-9 h-9 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-teal-500/15 to-emerald-500/15 dark:from-teal-500/20 dark:to-emerald-500/10 border border-teal-500/20 text-teal-700 dark:text-teal-300 flex items-center justify-center shrink-0">
                 {icon}
               </div>
             )}
             <div className="min-w-0">
-              <h1 id={titleId} className="font-bold text-sm sm:text-base text-slate-900 truncate">
+              <h1
+                id={titleId}
+                className="font-extrabold text-sm sm:text-base text-slate-900 dark:text-white truncate"
+              >
                 {title}
               </h1>
-              {subtitle && <p className="text-[11px] text-slate-500 truncate mt-0.5">{subtitle}</p>}
+              {subtitle && (
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                  {subtitle}
+                </p>
+              )}
             </div>
           </div>
 
@@ -120,7 +133,7 @@ export const ModalDialog: React.FC<ModalDialogProps> = ({
             type="button"
             onClick={() => dialogRef.current?.close()}
             aria-label="بستن پنجره"
-            className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+            className="p-2 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
@@ -131,7 +144,7 @@ export const ModalDialog: React.FC<ModalDialogProps> = ({
 
         {/* Optional Footer */}
         {footer && (
-          <div className="px-5 py-3.5 border-t border-slate-100 bg-slate-50/80 shrink-0 no-print">
+          <div className="px-5 py-3.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/60 shrink-0 no-print">
             {footer}
           </div>
         )}

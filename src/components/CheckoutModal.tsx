@@ -21,7 +21,6 @@ import {
 import { SHIPPING_METHODS } from '../data/mockData';
 import {
   formatPrice,
-  toPersianDigits,
   toEnglishDigits,
   formatNowPersian,
 } from '../utils/formatters';
@@ -63,21 +62,18 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   const [customerNotes, setCustomerNotes] = useState('');
   const [selectedShipping, setSelectedShipping] = useState<ShippingMethodId>('alopeyk');
 
-  // Coupon state
   const [couponInput, setCouponInput] = useState('');
   const [appliedCoupon, setAppliedCoupon] = useState<Coupon | null>(null);
   const [couponFeedback, setCouponFeedback] = useState<{ text: string; isError: boolean } | null>(
     null
   );
 
-  // Payment gateway
   const [gateway, setGateway] = useState<'zarinpal' | 'saman' | 'mellat'>('zarinpal');
   const [cardNumber, setCardNumber] = useState('6037 9975 1234 5678');
   const [cvv2, setCvv2] = useState('456');
   const [otpCode, setOtpCode] = useState('849201');
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
 
-  // Receipt
   const [completedOrder, setCompletedOrder] = useState<Order | null>(null);
   const [copiedTracking, setCopiedTracking] = useState(false);
 
@@ -231,8 +227,8 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
             aria-current={step === 'details' ? 'step' : undefined}
             className={`py-2 rounded-xl border ${
               step === 'details'
-                ? 'bg-teal-50 text-teal-800 border-teal-200'
-                : 'bg-slate-50 text-slate-500 border-slate-200'
+                ? 'bg-teal-50 dark:bg-teal-950/60 text-teal-800 dark:text-teal-300 border-teal-200 dark:border-teal-800'
+                : 'bg-slate-50 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700'
             }`}
           >
             ۱. نشانی و روش ارسال
@@ -241,8 +237,8 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
             aria-current={step === 'payment_gateway' ? 'step' : undefined}
             className={`py-2 rounded-xl border ${
               step === 'payment_gateway'
-                ? 'bg-teal-50 text-teal-800 border-teal-200'
-                : 'bg-slate-50 text-slate-500 border-slate-200'
+                ? 'bg-teal-50 dark:bg-teal-950/60 text-teal-800 dark:text-teal-300 border-teal-200 dark:border-teal-800'
+                : 'bg-slate-50 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700'
             }`}
           >
             ۲. پرداخت شاپرک
@@ -251,8 +247,8 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
             aria-current={step === 'receipt' ? 'step' : undefined}
             className={`py-2 rounded-xl border ${
               step === 'receipt'
-                ? 'bg-teal-50 text-teal-800 border-teal-200'
-                : 'bg-slate-50 text-slate-500 border-slate-200'
+                ? 'bg-teal-50 dark:bg-teal-950/60 text-teal-800 dark:text-teal-300 border-teal-200 dark:border-teal-800'
+                : 'bg-slate-50 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700'
             }`}
           >
             ۳. صدور کد رهگیری
@@ -260,18 +256,21 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
         </ol>
       </nav>
 
-      {/* STEP 1: ADDRESS & SHIPPING */}
+      {/* STEP 1 */}
       {step === 'details' && (
         <form onSubmit={handleStartPayment} className="space-y-5 text-xs">
-          <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-3">
-            <div className="font-bold text-slate-900 flex items-center gap-1.5">
-              <MapPin className="w-4 h-4 text-teal-600" />
+          <div className="p-4 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200/80 dark:border-slate-700 space-y-3">
+            <div className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+              <MapPin className="w-4 h-4 text-teal-600 dark:text-teal-400" />
               <span>مشخصات گیرنده مرسوله</span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label htmlFor="chk-name" className="block font-semibold text-slate-700 mb-1">
+                <label
+                  htmlFor="chk-name"
+                  className="block font-semibold text-slate-700 dark:text-slate-300 mb-1"
+                >
                   نام و نام خانوادگی گیرنده *
                 </label>
                 <input
@@ -282,12 +281,15 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                   placeholder="مثلاً: سارا محمدی"
                   value={address.recipientName}
                   onChange={(e) => setAddress({ ...address, recipientName: e.target.value })}
-                  className="w-full bg-white border border-slate-200 rounded-xl p-2.5 focus:outline-none focus:border-teal-600"
+                  className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 focus:outline-none focus:border-teal-500"
                 />
               </div>
 
               <div>
-                <label htmlFor="chk-phone" className="block font-semibold text-slate-700 mb-1">
+                <label
+                  htmlFor="chk-phone"
+                  className="block font-semibold text-slate-700 dark:text-slate-300 mb-1"
+                >
                   شماره موبایل *
                 </label>
                 <input
@@ -299,13 +301,16 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                   placeholder="09123456789"
                   value={address.phone}
                   onChange={(e) => setAddress({ ...address, phone: e.target.value })}
-                  className="w-full bg-white border border-slate-200 rounded-xl p-2.5 font-mono focus:outline-none focus:border-teal-600"
+                  className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 font-mono focus:outline-none focus:border-teal-500"
                   dir="ltr"
                 />
               </div>
 
               <div>
-                <label htmlFor="chk-prov" className="block font-semibold text-slate-700 mb-1">
+                <label
+                  htmlFor="chk-prov"
+                  className="block font-semibold text-slate-700 dark:text-slate-300 mb-1"
+                >
                   استان *
                 </label>
                 <input
@@ -315,12 +320,15 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                   autoComplete="address-level1"
                   value={address.province}
                   onChange={(e) => setAddress({ ...address, province: e.target.value })}
-                  className="w-full bg-white border border-slate-200 rounded-xl p-2.5 focus:outline-none focus:border-teal-600"
+                  className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 focus:outline-none focus:border-teal-500"
                 />
               </div>
 
               <div>
-                <label htmlFor="chk-city" className="block font-semibold text-slate-700 mb-1">
+                <label
+                  htmlFor="chk-city"
+                  className="block font-semibold text-slate-700 dark:text-slate-300 mb-1"
+                >
                   شهر *
                 </label>
                 <input
@@ -330,13 +338,16 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                   autoComplete="address-level2"
                   value={address.city}
                   onChange={(e) => setAddress({ ...address, city: e.target.value })}
-                  className="w-full bg-white border border-slate-200 rounded-xl p-2.5 focus:outline-none focus:border-teal-600"
+                  className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 focus:outline-none focus:border-teal-500"
                 />
               </div>
             </div>
 
             <div>
-              <label htmlFor="chk-addr" className="block font-semibold text-slate-700 mb-1">
+              <label
+                htmlFor="chk-addr"
+                className="block font-semibold text-slate-700 dark:text-slate-300 mb-1"
+              >
                 نشانی کامل پستی (خیابان، کوچه، پلاک، واحد) *
               </label>
               <textarea
@@ -347,13 +358,16 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                 placeholder="نشانی دقیق جهت تحویل پیک یا مامور پست..."
                 value={address.postalAddress}
                 onChange={(e) => setAddress({ ...address, postalAddress: e.target.value })}
-                className="w-full bg-white border border-slate-200 rounded-xl p-2.5 focus:outline-none focus:border-teal-600"
+                className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 focus:outline-none focus:border-teal-500"
               />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label htmlFor="chk-zip" className="block font-semibold text-slate-700 mb-1">
+                <label
+                  htmlFor="chk-zip"
+                  className="block font-semibold text-slate-700 dark:text-slate-300 mb-1"
+                >
                   کد پستی ۱۰ رقمی (اختیاری در تهران)
                 </label>
                 <input
@@ -365,13 +379,16 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                   placeholder="1969814321"
                   value={address.postalCode}
                   onChange={(e) => setAddress({ ...address, postalCode: e.target.value })}
-                  className="w-full bg-white border border-slate-200 rounded-xl p-2.5 font-mono focus:outline-none focus:border-teal-600"
+                  className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 font-mono focus:outline-none focus:border-teal-500"
                   dir="ltr"
                 />
               </div>
 
               <div>
-                <label htmlFor="chk-note" className="block font-semibold text-slate-700 mb-1">
+                <label
+                  htmlFor="chk-note"
+                  className="block font-semibold text-slate-700 dark:text-slate-300 mb-1"
+                >
                   توضیحات سفارش (اختیاری)
                 </label>
                 <input
@@ -380,7 +397,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                   placeholder="ساعت حضور یا توضیح برای پیک..."
                   value={customerNotes}
                   onChange={(e) => setCustomerNotes(e.target.value)}
-                  className="w-full bg-white border border-slate-200 rounded-xl p-2.5 focus:outline-none focus:border-teal-600"
+                  className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 focus:outline-none focus:border-teal-500"
                 />
               </div>
             </div>
@@ -388,8 +405,8 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
           {/* Shipping Options */}
           <fieldset className="space-y-2.5">
-            <legend className="font-bold text-slate-900 flex items-center gap-1.5 mb-1">
-              <Truck className="w-4 h-4 text-teal-600" />
+            <legend className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5 mb-1">
+              <Truck className="w-4 h-4 text-teal-600 dark:text-teal-400" />
               <span>روش ارسال مرسوله</span>
             </legend>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -400,8 +417,8 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                     key={method.id}
                     className={`p-3.5 rounded-2xl border transition-all cursor-pointer flex items-start gap-2.5 ${
                       isSelected
-                        ? 'border-teal-600 bg-teal-50/40'
-                        : 'border-slate-200 bg-white hover:border-slate-300'
+                        ? 'border-teal-500 bg-teal-50/50 dark:bg-teal-950/40'
+                        : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/50 hover:border-slate-300 dark:hover:border-slate-600'
                     }`}
                   >
                     <input
@@ -414,12 +431,14 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                     />
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-bold text-slate-900">{method.name}</span>
-                        <span className="font-bold text-teal-700">
+                        <span className="font-bold text-slate-900 dark:text-white">
+                          {method.name}
+                        </span>
+                        <span className="font-bold text-teal-700 dark:text-teal-400">
                           {shippingCost === 0 ? 'رایگان' : formatPrice(method.baseCost)}
                         </span>
                       </div>
-                      <div className="text-[11px] text-slate-500 mt-1">
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
                         تحویل: {method.estimatedTime}
                       </div>
                     </div>
@@ -430,10 +449,10 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
           </fieldset>
 
           {/* Coupon Code */}
-          <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-2.5">
+          <div className="p-4 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200/80 dark:border-slate-700 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-bold text-slate-800 flex items-center gap-1.5">
-                <Tag className="w-4 h-4 text-teal-600" />
+              <span className="font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
+                <Tag className="w-4 h-4 text-teal-600 dark:text-teal-400" />
                 <span>کد تخفیف</span>
               </span>
               {activeCoupons.length > 0 && (
@@ -444,7 +463,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                       key={c.id}
                       type="button"
                       onClick={() => applyCodeString(c.code)}
-                      className="text-[10px] font-mono font-bold bg-white hover:bg-teal-50 text-teal-700 border border-teal-200 px-2 py-0.5 rounded-md cursor-pointer"
+                      className="text-[10px] font-mono font-bold bg-white dark:bg-slate-900 hover:bg-teal-50 dark:hover:bg-teal-950/50 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800 px-2 py-0.5 rounded-md cursor-pointer"
                     >
                       {c.code}
                     </button>
@@ -463,13 +482,13 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                 autoCorrect="off"
                 autoCapitalize="none"
                 spellCheck={false}
-                className="flex-1 bg-white border border-slate-200 rounded-xl px-3 py-2 font-mono uppercase focus:outline-none focus:border-teal-600"
+                className="flex-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 font-mono uppercase focus:outline-none focus:border-teal-500"
                 dir="ltr"
               />
               <button
                 type="button"
                 onClick={() => applyCodeString(couponInput)}
-                className="bg-slate-900 hover:bg-slate-800 text-white px-4 py-2 rounded-xl font-bold cursor-pointer"
+                className="bg-slate-900 dark:bg-teal-600 hover:bg-slate-800 dark:hover:bg-teal-500 text-white px-4 py-2 rounded-xl font-bold cursor-pointer"
               >
                 اعمال کد
               </button>
@@ -478,7 +497,9 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
               <p
                 role="status"
                 className={`text-[11px] font-semibold ${
-                  couponFeedback.isError ? 'text-rose-600' : 'text-teal-700'
+                  couponFeedback.isError
+                    ? 'text-rose-600 dark:text-rose-400'
+                    : 'text-teal-700 dark:text-teal-400'
                 }`}
               >
                 {couponFeedback.text}
@@ -489,7 +510,9 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
           {/* Gateway & Total Summary */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
             <fieldset className="space-y-2">
-              <legend className="font-bold text-slate-800 mb-1">درگاه پرداخت بانکی</legend>
+              <legend className="font-bold text-slate-800 dark:text-slate-100 mb-1">
+                درگاه پرداخت بانکی
+              </legend>
               <div className="grid grid-cols-3 gap-2">
                 {(
                   [
@@ -502,10 +525,10 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                     key={g.id}
                     type="button"
                     onClick={() => setGateway(g.id)}
-                    className={`py-2.5 px-2 rounded-xl border font-bold text-center cursor-pointer ${
+                    className={`py-2.5 px-2 rounded-xl border font-bold text-center cursor-pointer transition-colors ${
                       gateway === g.id
-                        ? 'border-teal-600 bg-teal-50 text-teal-800'
-                        : 'border-slate-200 bg-white text-slate-600'
+                        ? 'border-teal-500 bg-teal-50 dark:bg-teal-950/50 text-teal-800 dark:text-teal-300'
+                        : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/60 text-slate-600 dark:text-slate-300'
                     }`}
                   >
                     {g.label}
@@ -514,31 +537,33 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
               </div>
             </fieldset>
 
-            <div className="p-4 bg-teal-50/60 rounded-2xl border border-teal-200/80 space-y-1.5">
-              <div className="flex justify-between text-slate-600">
+            <div className="p-4 bg-teal-50/70 dark:bg-teal-950/40 rounded-2xl border border-teal-200/80 dark:border-teal-800/60 space-y-1.5">
+              <div className="flex justify-between text-slate-600 dark:text-slate-300">
                 <span>جمع اقلام:</span>
                 <span>{formatPrice(totalProductsPrice)}</span>
               </div>
-              <div className="flex justify-between text-slate-600">
+              <div className="flex justify-between text-slate-600 dark:text-slate-300">
                 <span>هزینه ارسال:</span>
                 <span>{shippingCost === 0 ? 'رایگان' : formatPrice(shippingCost)}</span>
               </div>
               {appliedDiscount > 0 && (
-                <div className="flex justify-between text-teal-700 font-semibold">
+                <div className="flex justify-between text-teal-700 dark:text-teal-400 font-semibold">
                   <span>تخفیف ({appliedCoupon?.code}):</span>
                   <span>- {formatPrice(appliedDiscount)}</span>
                 </div>
               )}
-              <div className="flex justify-between text-sm font-black text-slate-900 pt-1.5 border-t border-teal-200">
+              <div className="flex justify-between text-sm font-black text-slate-900 dark:text-white pt-1.5 border-t border-teal-200 dark:border-teal-800">
                 <span>قابل پرداخت:</span>
-                <span className="text-teal-800">{formatPrice(finalAmount)}</span>
+                <span className="text-teal-800 dark:text-teal-300">
+                  {formatPrice(finalAmount)}
+                </span>
               </div>
             </div>
           </div>
 
           <button
             type="submit"
-            className="w-full bg-teal-600 hover:bg-teal-700 text-white py-3.5 rounded-xl font-bold flex items-center justify-center gap-2 shadow-xs transition-colors cursor-pointer"
+            className="w-full bg-gradient-to-l from-teal-600 to-emerald-600 hover:from-teal-500 hover:to-emerald-500 text-white py-3.5 rounded-xl font-bold flex items-center justify-center gap-2 shadow-lg shadow-teal-600/25 transition-all cursor-pointer"
           >
             <span>پرداخت آنلاین {formatPrice(finalAmount)}</span>
             <ChevronLeft className="w-4 h-4" />
@@ -546,10 +571,10 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
         </form>
       )}
 
-      {/* STEP 2: PAYMENT GATEWAY */}
+      {/* STEP 2 */}
       {step === 'payment_gateway' && (
         <div className="space-y-5 text-xs">
-          <div className="p-4 bg-slate-900 rounded-2xl text-white flex items-center justify-between">
+          <div className="p-4 bg-gradient-to-l from-slate-900 to-teal-950 rounded-2xl text-white flex items-center justify-between border border-slate-800">
             <div>
               <div className="text-[11px] text-slate-400">شبکه الکترونیکی پرداخت کارت (شاپرک)</div>
               <div className="font-bold text-sm mt-0.5">
@@ -569,7 +594,10 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
           <div className="space-y-3">
             <div>
-              <label htmlFor="cc-num" className="block font-semibold text-slate-700 mb-1">
+              <label
+                htmlFor="cc-num"
+                className="block font-semibold text-slate-700 dark:text-slate-300 mb-1"
+              >
                 شماره ۱۶ رقمی کارت بانکی
               </label>
               <input
@@ -579,14 +607,17 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                 autoComplete="cc-number"
                 value={cardNumber}
                 onChange={(e) => setCardNumber(e.target.value)}
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 font-mono tracking-widest text-left focus:outline-none focus:border-teal-600"
+                className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-3 font-mono tracking-widest text-left focus:outline-none focus:border-teal-500"
                 dir="ltr"
               />
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label htmlFor="cc-cvv" className="block font-semibold text-slate-700 mb-1">
+                <label
+                  htmlFor="cc-cvv"
+                  className="block font-semibold text-slate-700 dark:text-slate-300 mb-1"
+                >
                   کد CVV2
                 </label>
                 <input
@@ -597,13 +628,16 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                   maxLength={4}
                   value={cvv2}
                   onChange={(e) => setCvv2(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 font-mono text-left focus:outline-none focus:border-teal-600"
+                  className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-3 font-mono text-left focus:outline-none focus:border-teal-500"
                   dir="ltr"
                 />
               </div>
 
               <div>
-                <label htmlFor="cc-otp" className="block font-semibold text-slate-700 mb-1">
+                <label
+                  htmlFor="cc-otp"
+                  className="block font-semibold text-slate-700 dark:text-slate-300 mb-1"
+                >
                   رمز دوم پویا
                 </label>
                 <input
@@ -613,7 +647,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                   autoComplete="one-time-code"
                   value={otpCode}
                   onChange={(e) => setOtpCode(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 font-mono text-left focus:outline-none focus:border-teal-600"
+                  className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-3 font-mono text-left focus:outline-none focus:border-teal-500"
                   dir="ltr"
                 />
               </div>
@@ -624,7 +658,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
             <button
               type="button"
               onClick={() => setStep('details')}
-              className="py-3 rounded-xl border border-slate-200 hover:bg-slate-50 font-bold text-slate-700 cursor-pointer"
+              className="py-3 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 font-bold text-slate-700 dark:text-slate-300 cursor-pointer"
             >
               بازگشت و ویرایش آدرس
             </button>
@@ -632,7 +666,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
               type="button"
               onClick={handleExecutePayment}
               disabled={isProcessingPayment}
-              className="py-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+              className="py-3 rounded-xl bg-gradient-to-l from-teal-600 to-emerald-600 hover:from-teal-500 hover:to-emerald-500 text-white font-bold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 shadow-md shadow-teal-600/20"
             >
               <CheckCircle2 className="w-4 h-4" />
               <span>
@@ -645,33 +679,39 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
         </div>
       )}
 
-      {/* STEP 3: RECEIPT */}
+      {/* STEP 3 */}
       {step === 'receipt' && completedOrder && (
         <div className="printable-invoice space-y-5 text-xs text-center">
-          <div className="w-14 h-14 rounded-2xl bg-emerald-50 text-emerald-600 border border-emerald-200 flex items-center justify-center mx-auto">
+          <div className="w-14 h-14 rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 flex items-center justify-center mx-auto">
             <CheckCircle2 className="w-8 h-8" />
           </div>
 
           <div>
-            <h3 className="text-base font-black text-slate-900">سفارش شما با موفقیت ثبت شد</h3>
-            <p className="text-slate-500 mt-0.5">
+            <h3 className="text-base font-black text-slate-900 dark:text-white">
+              سفارش شما با موفقیت ثبت شد
+            </h3>
+            <p className="text-slate-500 dark:text-slate-400 mt-0.5">
               واحد بسته‌بندی داروخانه سفارش شما را آماده و ارسال خواهد کرد.
             </p>
           </div>
 
-          <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-2.5 text-right">
+          <div className="bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 space-y-2.5 text-right">
             <div className="flex justify-between">
-              <span className="text-slate-500">شماره سفارش:</span>
-              <strong className="font-mono text-slate-900">{completedOrder.orderNumber}</strong>
+              <span className="text-slate-500 dark:text-slate-400">شماره سفارش:</span>
+              <strong className="font-mono text-slate-900 dark:text-white">
+                {completedOrder.orderNumber}
+              </strong>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-500">شماره پیگیری بانکی:</span>
-              <strong className="font-mono text-teal-700">{completedOrder.bankRefId}</strong>
+              <span className="text-slate-500 dark:text-slate-400">شماره پیگیری بانکی:</span>
+              <strong className="font-mono text-teal-700 dark:text-teal-400">
+                {completedOrder.bankRefId}
+              </strong>
             </div>
             <div className="flex justify-between items-center">
-              <span className="text-slate-500">کد رهگیری ارسال:</span>
+              <span className="text-slate-500 dark:text-slate-400">کد رهگیری ارسال:</span>
               <div className="flex items-center gap-1.5">
-                <strong className="font-mono text-slate-900">
+                <strong className="font-mono text-slate-900 dark:text-white">
                   {completedOrder.shippingTrackingCode}
                 </strong>
                 <button
@@ -683,17 +723,21 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                       setTimeout(() => setCopiedTracking(false), 2000);
                     }
                   }}
-                  className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer no-print"
+                  className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer no-print"
                   title="کپی کد رهگیری"
                 >
                   <Copy className="w-3.5 h-3.5" />
                 </button>
-                {copiedTracking && <span className="text-[10px] text-teal-600">کپی شد</span>}
+                {copiedTracking && (
+                  <span className="text-[10px] text-teal-600 dark:text-teal-400">کپی شد</span>
+                )}
               </div>
             </div>
-            <div className="flex justify-between pt-2 border-t border-slate-200 text-sm font-black">
+            <div className="flex justify-between pt-2 border-t border-slate-200 dark:border-slate-700 text-sm font-black">
               <span>مبلغ پرداخت‌شده:</span>
-              <span className="text-teal-700">{formatPrice(completedOrder.finalAmount)}</span>
+              <span className="text-teal-700 dark:text-teal-400">
+                {formatPrice(completedOrder.finalAmount)}
+              </span>
             </div>
           </div>
 
@@ -701,7 +745,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
             <button
               type="button"
               onClick={() => window.print()}
-              className="py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+              className="py-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl font-bold flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <Printer className="w-4 h-4" />
               <span>چاپ فاکتور</span>
@@ -713,7 +757,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                 onClose();
                 onOpenTracking();
               }}
-              className="py-2.5 bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 rounded-xl font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+              className="py-2.5 bg-teal-50 dark:bg-teal-950/50 hover:bg-teal-100 dark:hover:bg-teal-950 text-teal-800 dark:text-teal-300 border border-teal-200 dark:border-teal-800 rounded-xl font-bold flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <PackageSearch className="w-4 h-4" />
               <span>پیگیری سفارش</span>
@@ -722,7 +766,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="py-2.5 bg-teal-600 hover:bg-teal-700 text-white rounded-xl font-bold cursor-pointer"
+              className="py-2.5 bg-teal-600 hover:bg-teal-500 text-white rounded-xl font-bold cursor-pointer"
             >
               بازگشت به فروشگاه
             </button>

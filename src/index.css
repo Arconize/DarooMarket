@@ -1,23 +1,100 @@
 @import "tailwindcss";
 
+:root {
+  --brand-color: #0d9488;
+  color-scheme: light;
+}
+
 @layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
   body {
     font-family: 'Vazirmatn', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    accent-color: var(--brand-color);
+    background-color: #f8fafc;
+    color: #0f172a;
   }
 }
 
-/* Custom scrollbars for clean pharmacy store look */
+/* Native modal dialog best practices (Modern Web Guidance) */
+dialog:modal {
+  overscroll-behavior: contain;
+  margin: auto;
+  max-width: 100vw;
+  max-height: 100dvh;
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+
+dialog::backdrop {
+  background-color: rgb(15 23 42 / 0.55);
+  backdrop-filter: blur(4px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+/* Progressive fallback where accent-color is unsupported */
+@supports not (accent-color: #0d9488) {
+  input[type="checkbox"]:checked,
+  input[type="radio"]:checked {
+    background-color: #0d9488;
+    border-color: #0d9488;
+  }
+}
+
+/* Subtle clean scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
+
 ::-webkit-scrollbar-track {
-  background: #f1f5f9;
+  background: transparent;
 }
+
 ::-webkit-scrollbar-thumb {
   background: #cbd5e1;
   border-radius: 9999px;
 }
+
 ::-webkit-scrollbar-thumb:hover {
   background: #94a3b8;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Print-friendly invoice styling */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .printable-invoice,
+  .printable-invoice * {
+    visibility: visible;
+  }
+  .printable-invoice {
+    position: fixed;
+    inset: 0;
+    background: #ffffff !important;
+    padding: 24px !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+  .no-print {
+    display: none !important;
+  }
 }

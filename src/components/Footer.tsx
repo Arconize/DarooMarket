@@ -1,129 +1,196 @@
 import React from 'react';
-import { Pill, ShieldCheck, PhoneCall, MapPin, Clock, Award, FileText, CheckCircle2 } from 'lucide-react';
+import {
+  PlusSquare,
+  ShieldCheck,
+  PhoneCall,
+  MapPin,
+  Clock,
+  Award,
+  FileText,
+  CheckCircle2,
+  PackageSearch,
+} from 'lucide-react';
+import { ProductCategory, StoreSettings } from '../types/pharmacy';
 import { toPersianDigits } from '../utils/formatters';
 
 interface FooterProps {
+  settings: StoreSettings;
   onOpenPrescription: () => void;
-  onOpenBackendDoc: () => void;
+  onOpenTracking: () => void;
+  onSelectCategory: (cat: ProductCategory | 'all') => void;
 }
 
-export const Footer: React.FC<FooterProps> = ({ onOpenPrescription, onOpenBackendDoc }) => {
+export const Footer: React.FC<FooterProps> = ({
+  settings,
+  onOpenPrescription,
+  onOpenTracking,
+  onSelectCategory,
+}) => {
+  const jumpToCategory = (cat: ProductCategory | 'all') => {
+    onSelectCategory(cat);
+    document.getElementById('catalog')?.scrollIntoView({ behavior: 'smooth' });
+  };
+
   return (
-    <footer className="bg-slate-900 text-slate-300 pt-12 pb-8 border-t border-slate-800" dir="rtl">
+    <footer className="bg-white border-t border-slate-200/90 text-slate-600 pt-12 pb-8" dir="rtl">
       <div className="max-w-7xl mx-auto px-4 space-y-10">
-        
-        {/* Main Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
-          
-          {/* Brand info */}
-          <div className="space-y-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-8">
+          {/* Pharmacy Info */}
+          <div className="lg:col-span-4 space-y-3.5">
             <div className="flex items-center gap-2.5">
-              <div className="w-10 h-10 rounded-xl bg-emerald-600 flex items-center justify-center text-white">
-                <Pill className="w-6 h-6" />
+              <div className="w-9 h-9 rounded-xl bg-teal-600 text-white flex items-center justify-center">
+                <PlusSquare className="w-5 h-5" />
               </div>
-              <span className="font-black text-xl text-white">داروخانه آنلاین سلامت</span>
+              <div>
+                <span className="font-black text-base text-slate-900 block">
+                  {settings.storeName}
+                </span>
+                <span className="text-[11px] text-slate-500">{settings.tagline}</span>
+              </div>
             </div>
-            
-            <p className="text-xs text-slate-400 leading-relaxed">
-              داروخانه شبانه‌روزی دکتر خیرخواه با پروانه تاسیس رسمی از دانشگاه علوم پزشکی تهران و مجوز فروش اینترنتی فرآورده‌های سلامت‌محور، مکمل‌های رژیمی، ورزشی، آرایشی بهداشتی و ارتوپدی.
+
+            <p className="text-xs text-slate-500 leading-relaxed">
+              عرضه مستقیم مکمل‌های تغذیه‌ای، ویتامین‌ها، محصولات مراقبت پوست و مو، تجهیزات پزشکی
+              خانگی و پذیرش نسخه‌های الکترونیک زیر نظر مسئول فنی ({settings.pharmacistName}).
             </p>
 
-            <div className="text-xs space-y-2 text-slate-400">
-              <div className="flex items-center gap-2">
-                <MapPin className="w-4 h-4 text-emerald-500 shrink-0" />
-                <span>تهران، خیابان ولیعصر، نرسیده به میدان ونک، پلاک ۱۲</span>
+            <div className="text-xs space-y-2 text-slate-600 pt-1">
+              <div className="flex items-start gap-2">
+                <MapPin className="w-4 h-4 text-teal-600 shrink-0 mt-0.5" />
+                <span>{settings.address}</span>
               </div>
               <div className="flex items-center gap-2">
-                <PhoneCall className="w-4 h-4 text-emerald-500 shrink-0" />
-                <span>پشتیبانی شبانه‌روزی: {toPersianDigits('021-88990022')}</span>
+                <PhoneCall className="w-4 h-4 text-teal-600 shrink-0" />
+                <a href={`tel:${settings.phone}`} className="hover:text-teal-700 font-medium">
+                  مشاوره دارویی: {toPersianDigits(settings.phone)}
+                </a>
               </div>
               <div className="flex items-center gap-2">
-                <Clock className="w-4 h-4 text-emerald-500 shrink-0" />
-                <span>ساعات کار داروخانه: ۲۴ ساعته در ۷ روز هفته</span>
+                <Clock className="w-4 h-4 text-teal-600 shrink-0" />
+                <span>{settings.workingHours}</span>
               </div>
             </div>
           </div>
 
-          {/* Quick links */}
-          <div className="space-y-3">
-            <h4 className="font-bold text-sm text-white">دسترسی سریع</h4>
-            <ul className="space-y-2 text-xs text-slate-400">
+          {/* Categories */}
+          <div className="lg:col-span-2 space-y-3">
+            <h4 className="font-bold text-xs text-slate-900">دسته‌بندی‌های محبوب</h4>
+            <ul className="space-y-2 text-xs text-slate-500">
               <li>
-                <button onClick={onOpenPrescription} className="hover:text-emerald-400 transition-colors">
-                  ارسال و بررسی نسخه پزشک
+                <button
+                  type="button"
+                  onClick={() => jumpToCategory('supplements')}
+                  className="hover:text-teal-700 transition-colors cursor-pointer"
+                >
+                  مکمل و ویتامین‌ها
                 </button>
               </li>
               <li>
-                <button onClick={onOpenBackendDoc} className="hover:text-emerald-400 transition-colors">
-                  معماری و مستندات سرور FastAPI
+                <button
+                  type="button"
+                  onClick={() => jumpToCategory('skin-hair')}
+                  className="hover:text-teal-700 transition-colors cursor-pointer"
+                >
+                  مراقبت پوست و مو
                 </button>
               </li>
               <li>
-                <a href="#supplements" className="hover:text-emerald-400 transition-colors">
-                  مکمل‌های بدنسازی و ورزشی
-                </a>
+                <button
+                  type="button"
+                  onClick={() => jumpToCategory('sports')}
+                  className="hover:text-teal-700 transition-colors cursor-pointer"
+                >
+                  مکمل‌های ورزشی
+                </button>
               </li>
               <li>
-                <a href="#skin-hair" className="hover:text-emerald-400 transition-colors">
-                  محصولات مراقبت پوست و مو
-                </a>
+                <button
+                  type="button"
+                  onClick={() => jumpToCategory('medical-devices')}
+                  className="hover:text-teal-700 transition-colors cursor-pointer"
+                >
+                  تجهیزات پزشکی خانگی
+                </button>
               </li>
               <li>
-                <a href="#faq" className="hover:text-emerald-400 transition-colors">
-                  سوالات متداول و رویه ارسال سفارش
-                </a>
+                <button
+                  type="button"
+                  onClick={() => jumpToCategory('otc-medicines')}
+                  className="hover:text-teal-700 transition-colors cursor-pointer"
+                >
+                  داروهای بدون نسخه
+                </button>
               </li>
             </ul>
           </div>
 
-          {/* Legal rules */}
-          <div className="space-y-3">
-            <h4 className="font-bold text-sm text-white">قوانین و استعلام اصالت کالا</h4>
-            <div className="text-xs text-slate-400 space-y-2.5 leading-relaxed">
-              <p>
-                تمامی مکمل‌ها و فرآورده‌های سلامت‌محور دارای برچسب اصالت کالا (تی‌تک TTAC) و کد IRC معتبر سازمان غذا و دارو می‌باشند.
-              </p>
-              <div className="p-3 bg-slate-800/80 rounded-xl border border-slate-700/60 text-[11px] text-slate-300">
-                <strong className="text-emerald-400 block mb-1">هشدار مصرف دارویی:</strong>
-                اطلاعات موجود در سایت جایگزین توصیه پزشک معالج نیست. مصرف داروهای تخصصی تنها با تجویز پزشک مجاز است.
-              </div>
+          {/* Customer Services */}
+          <div className="lg:col-span-3 space-y-3">
+            <h4 className="font-bold text-xs text-slate-900">خدمات آنلاین بیماران</h4>
+            <ul className="space-y-2 text-xs text-slate-500">
+              <li>
+                <button
+                  type="button"
+                  onClick={onOpenPrescription}
+                  className="hover:text-teal-700 transition-colors inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <FileText className="w-3.5 h-3.5 text-teal-600" />
+                  <span>ثبت و استعلام نسخه الکترونیک</span>
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={onOpenTracking}
+                  className="hover:text-teal-700 transition-colors inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <PackageSearch className="w-3.5 h-3.5 text-teal-600" />
+                  <span>پیگیری وضعیت سفارش و مرسوله</span>
+                </button>
+              </li>
+            </ul>
+
+            <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/80 text-[11px] text-slate-500 leading-relaxed">
+              <strong className="text-slate-800 block mb-0.5">تذکر دارویی:</strong>
+              اطلاعات درج‌شده صرفاً جهت آگاهی مصرف‌کننده بوده و جایگزین تجویز پزشک معالج یا مشاوره
+              مستقیم داروساز نمی‌باشد.
             </div>
           </div>
 
-          {/* Electronic Seals & Badges */}
-          <div className="space-y-3">
-            <h4 className="font-bold text-sm text-white">نمادها و مجوزهای قانونی</h4>
-            <div className="grid grid-cols-2 gap-2 text-center text-xs">
-              <div className="p-3 bg-slate-800 rounded-xl border border-slate-700 space-y-1">
-                <ShieldCheck className="w-6 h-6 text-emerald-400 mx-auto" />
-                <span className="font-bold text-[11px] text-white block">اینماد الکترونیکی</span>
-                <span className="text-[10px] text-slate-400 block">پنج ستاره تایید شده</span>
+          {/* Licenses */}
+          <div className="lg:col-span-3 space-y-3">
+            <h4 className="font-bold text-xs text-slate-900">مجوزها و اصالت سلامت</h4>
+            <div className="grid grid-cols-2 gap-2.5 text-center text-xs">
+              <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/80 space-y-1">
+                <ShieldCheck className="w-5 h-5 text-teal-600 mx-auto" />
+                <span className="font-bold text-[11px] text-slate-800 block">سامانه تی‌تک</span>
+                <span className="text-[10px] text-slate-400 block">استعلام کد IRC</span>
               </div>
-              <div className="p-3 bg-slate-800 rounded-xl border border-slate-700 space-y-1">
-                <Award className="w-6 h-6 text-amber-400 mx-auto" />
-                <span className="font-bold text-[11px] text-white block">پروانه وزارت بهداشت</span>
-                <span className="text-[10px] text-slate-400 block">سازمان غذا و دارو</span>
+              <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/80 space-y-1">
+                <Award className="w-5 h-5 text-amber-500 mx-auto" />
+                <span className="font-bold text-[11px] text-slate-800 block">مجوز وزارت بهداشت</span>
+                <span className="text-[10px] text-slate-400 block">دانشگاه علوم پزشکی</span>
               </div>
-              <div className="p-3 bg-slate-800 rounded-xl border border-slate-700 space-y-1">
-                <CheckCircle2 className="w-6 h-6 text-blue-400 mx-auto" />
-                <span className="font-bold text-[11px] text-white block">نشان ساماندهی</span>
-                <span className="text-[10px] text-slate-400 block">رسانه‌های دیجیتال</span>
+              <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/80 space-y-1">
+                <CheckCircle2 className="w-5 h-5 text-sky-600 mx-auto" />
+                <span className="font-bold text-[11px] text-slate-800 block">اینماد رسمی</span>
+                <span className="text-[10px] text-slate-400 block">نماد اعتماد الکترونیکی</span>
               </div>
-              <div className="p-3 bg-slate-800 rounded-xl border border-slate-700 space-y-1">
-                <FileText className="w-6 h-6 text-purple-400 mx-auto" />
-                <span className="font-bold text-[11px] text-white block">درگاه امن شاپرک</span>
-                <span className="text-[10px] text-slate-400 block">زرین‌پال / به‌پرداخت</span>
+              <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/80 space-y-1">
+                <FileText className="w-5 h-5 text-emerald-600 mx-auto" />
+                <span className="font-bold text-[11px] text-slate-800 block">پرداخت امن</span>
+                <span className="text-[10px] text-slate-400 block">شبکه شاپرک</span>
               </div>
             </div>
           </div>
-
         </div>
 
-        {/* Bottom copyright */}
-        <div className="pt-6 border-t border-slate-800 text-center text-xs text-slate-500">
-          تمامی حقوق این سامانه متعلق به داروخانه آنلاین سلامت (دکتر خیرخواه) می‌باشد. طراحی و معماری منطبق با استانداردهای Next.js و FastAPI.
+        <div className="pt-6 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+          <span>
+            © تمامی حقوق برای {settings.storeName} ({settings.tagline}) محفوظ است.
+          </span>
+          <span>{settings.licenseNumber}</span>
         </div>
-
       </div>
     </footer>
   );

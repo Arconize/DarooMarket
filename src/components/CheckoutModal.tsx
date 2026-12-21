@@ -1,101 +1,157 @@
-import React, { useState } from 'react';
-import { 
-  X, 
-  MapPin, 
-  Truck, 
-  CreditCard, 
-  ShieldCheck, 
-  CheckCircle2, 
-  ChevronLeft, 
-  AlertCircle,
-  Building,
+import React, { useEffect, useState } from 'react';
+import {
+  MapPin,
+  Truck,
+  CreditCard,
+  CheckCircle2,
+  ChevronLeft,
   Printer,
   Copy,
-  Clock,
-  ExternalLink
+  Tag,
+  PackageSearch,
 } from 'lucide-react';
-import { CartItem, ShippingMethod, ShippingMethodId, Address, Order } from '../types/pharmacy';
+import {
+  CartItem,
+  ShippingMethodId,
+  Address,
+  Order,
+  Coupon,
+  UserSession,
+} from '../types/pharmacy';
 import { SHIPPING_METHODS } from '../data/mockData';
-import { formatPrice, toPersianDigits } from '../utils/formatters';
+import {
+  formatPrice,
+  toPersianDigits,
+  toEnglishDigits,
+  formatNowPersian,
+} from '../utils/formatters';
+import { ModalDialog } from './ModalDialog';
 
 interface CheckoutModalProps {
   isOpen: boolean;
   onClose: () => void;
   cart: CartItem[];
+  coupons: Coupon[];
+  freeShippingThreshold: number;
+  user: UserSession | null;
   onOrderCreated: (order: Order) => void;
   onClearCart: () => void;
+  onOpenTracking: () => void;
 }
 
 export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   isOpen,
   onClose,
   cart,
+  coupons,
+  freeShippingThreshold,
+  user,
   onOrderCreated,
-  onClearCart
+  onClearCart,
+  onOpenTracking,
 }) => {
   const [step, setStep] = useState<'details' | 'payment_gateway' | 'receipt'>('details');
 
-  // Address & Customer Info
   const [address, setAddress] = useState<Address>({
-    recipientName: 'مهدی غفوری',
-    phone: '۰۹۱۲۳۴۵۶۷۸۹',
+    recipientName: '',
+    phone: '',
     province: 'تهران',
     city: 'تهران',
-    postalAddress: 'خیابان مطهری، خیابان میرعماد، کوچه دوم، پلاک ۱۵، واحد ۳',
-    postalCode: '۱۵۸۷۶۴۵۳۲۱'
+    postalAddress: '',
+    postalCode: '',
   });
-
-  // Shipping
+  const [customerNotes, setCustomerNotes] = useState('');
   const [selectedShipping, setSelectedShipping] = useState<ShippingMethodId>('alopeyk');
 
-  // Coupon
-  const [couponCode, setCouponCode] = useState('');
-  const [appliedDiscount, setAppliedDiscount] = useState<number>(0);
-  const [couponMessage, setCouponMessage] = useState<{ text: string; isError: boolean } | null>(null);
+  // Coupon state
+  const [couponInput, setCouponInput] = useState('');
+  const [appliedCoupon, setAppliedCoupon] = useState<Coupon | null>(null);
+  const [couponFeedback, setCouponFeedback] = useState<{ text: string; isError: boolean } | null>(
+    null
+  );
 
-  // Gateway
+  // Payment gateway
   const [gateway, setGateway] = useState<'zarinpal' | 'saman' | 'mellat'>('zarinpal');
-
-  // Completed Order
-  const [completedOrder, setCompletedOrder] = useState<Order | null>(null);
-  const [copiedTracking, setCopiedTracking] = useState(false);
-
-  // Simulated gateway card fields
   const [cardNumber, setCardNumber] = useState('6037 9975 1234 5678');
   const [cvv2, setCvv2] = useState('456');
   const [otpCode, setOtpCode] = useState('849201');
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
 
-  if (!isOpen) return null;
+  // Receipt
+  const [completedOrder, setCompletedOrder] = useState<Order | null>(null);
+  const [copiedTracking, setCopiedTracking] = useState(false);
+
+  useEffect(() => {
+    if (isOpen) {
+      setStep('details');
+      setAppliedCoupon(null);
+      setCouponInput('');
+      setCouponFeedback(null);
+      setCompletedOrder(null);
+      if (user) {
+        setAddress((prev) => ({
+          ...prev,
+          recipientName: prev.recipientName || user.name || '',
+          phone: prev.phone || user.phone || '',
+        }));
+      }
+    }
+  }, [isOpen, user]);
 
   const totalProductsPrice = cart.reduce(
-    (sum, item) => sum + (item.product.discountPrice || item.product.price) * item.quantity, 
+    (sum, item) => sum + (item.product.discountPrice || item.product.price) * item.quantity,
     0
   );
 
-  const currentShippingMethod = SHIPPING_METHODS.find(s => s.id === selectedShipping) || SHIPPING_METHODS[0];
-  const shippingCost = totalProductsPrice >= 1000000 ? 0 : currentShippingMethod.baseCost;
+  const currentShippingMethod =
+    SHIPPING_METHODS.find((s) => s.id === selectedShipping) || SHIPPING_METHODS[0];
+  const shippingCost =
+    freeShippingThreshold > 0 && totalProductsPrice >= freeShippingThreshold
+      ? 0
+      : currentShippingMethod.baseCost;
+
+  const computeCouponDiscount = (cpn: Coupon | null): number => {
+    if (!cpn) return 0;
+    if (totalProductsPrice < cpn.minOrderAmount) return 0;
+    if (cpn.type === 'percent') {
+      const raw = Math.round((totalProductsPrice * cpn.value) / 100);
+      return cpn.maxDiscount ? Math.min(raw, cpn.maxDiscount) : raw;
+    }
+    return Math.min(cpn.value, totalProductsPrice);
+  };
+
+  const appliedDiscount = computeCouponDiscount(appliedCoupon);
   const finalAmount = Math.max(0, totalProductsPrice + shippingCost - appliedDiscount);
 
-  const handleApplyCoupon = (e: React.FormEvent) => {
-    e.preventDefault();
-    const code = couponCode.trim().toUpperCase();
-    if (code === 'SALAMAT10') {
-      const discount = Math.round(totalProductsPrice * 0.1);
-      setAppliedDiscount(discount);
-      setCouponMessage({ text: `کد تخفیف ۱۰٪ سلامت با موفقیت اعمال شد (${formatPrice(discount)})`, isError: false });
-    } else if (code === 'NOROOZ') {
-      setAppliedDiscount(150000);
-      setCouponMessage({ text: 'کد تخفیف ۱۵۰ هزار تومانی اعمال شد', isError: false });
-    } else {
-      setCouponMessage({ text: 'کد تخفیف وارد شده معتبر نمی‌باشد.', isError: true });
+  const applyCodeString = (rawCode: string) => {
+    const code = toEnglishDigits(rawCode).trim().toUpperCase();
+    if (!code) return;
+    const found = coupons.find((c) => c.code.toUpperCase() === code && c.isActive);
+    if (!found) {
+      setAppliedCoupon(null);
+      setCouponFeedback({ text: 'کد تخفیف واردشده معتبر یا فعال نیست.', isError: true });
+      return;
     }
+    if (totalProductsPrice < found.minOrderAmount) {
+      setAppliedCoupon(null);
+      setCouponFeedback({
+        text: `حداقل مبلغ سفارش برای کد ${found.code}، ${formatPrice(found.minOrderAmount)} است.`,
+        isError: true,
+      });
+      return;
+    }
+    setAppliedCoupon(found);
+    setCouponInput(found.code);
+    const disc = computeCouponDiscount(found);
+    setCouponFeedback({
+      text: `کد ${found.code} اعمال شد (${formatPrice(disc)} کسر گردید).`,
+      isError: false,
+    });
   };
 
   const handleStartPayment = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!address.recipientName || !address.phone || !address.postalAddress) {
-      alert('لطفاً مشخصات گیرنده و آدرس را کامل وارد کنید.');
+    if (!address.recipientName.trim() || !address.phone.trim() || !address.postalAddress.trim()) {
       return;
     }
     setStep('payment_gateway');
@@ -106,512 +162,573 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
     setTimeout(() => {
       setIsProcessingPayment(false);
       const generatedOrderNumber = `DKH-${Math.floor(10000 + Math.random() * 90000)}`;
-      const trackingCode = selectedShipping === 'alopeyk' 
-        ? `ALO-TEH-${Math.floor(10000 + Math.random() * 90000)}`
-        : selectedShipping === 'snappbox'
-        ? `SNAP-${Math.floor(100000 + Math.random() * 900000)}`
-        : `POST-IR-${Math.floor(100000000000 + Math.random() * 900000000000)}`;
+      const trackingCode =
+        selectedShipping === 'alopeyk'
+          ? `ALO-TEH-${Math.floor(10000 + Math.random() * 90000)}`
+          : selectedShipping === 'snappbox'
+          ? `SNAP-${Math.floor(100000 + Math.random() * 900000)}`
+          : `POST-IR-${Math.floor(100000000000 + Math.random() * 899999999999)}`;
 
       const newOrder: Order = {
         id: `ord-${Date.now()}`,
         orderNumber: generatedOrderNumber,
-        date: new Date().toLocaleDateString('fa-IR'),
+        date: formatNowPersian(),
         status: 'paid',
-        items: cart.map(i => ({
+        items: cart.map((i) => ({
           productId: i.product.id,
           productName: i.product.name,
           priceAtPurchase: i.product.discountPrice || i.product.price,
           quantity: i.quantity,
-          image: i.product.image
+          image: i.product.image,
+          ircCode: i.product.ircCode,
+          sku: i.product.sku,
         })),
         totalProductsPrice,
         shippingCost,
         discountAmount: appliedDiscount,
+        couponCode: appliedCoupon?.code,
         finalAmount,
         shippingMethod: selectedShipping,
         shippingTrackingCode: trackingCode,
         paymentGateway: gateway,
-        bankRefId: `ZP-${Math.floor(10000000 + Math.random() * 90000000)}`,
-        address
+        bankRefId: `REF-${Math.floor(10000000 + Math.random() * 90000000)}`,
+        address: {
+          ...address,
+          phone: toEnglishDigits(address.phone.trim()),
+          postalCode: toEnglishDigits(address.postalCode.trim()),
+        },
+        customerNotes: customerNotes.trim() || undefined,
       };
 
       setCompletedOrder(newOrder);
       onOrderCreated(newOrder);
       onClearCart();
       setStep('receipt');
-    }, 1500);
+    }, 900);
   };
 
+  const activeCoupons = coupons.filter((c) => c.isActive);
+
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4" dir="rtl">
-      <div className="relative w-full max-w-3xl bg-white rounded-3xl shadow-2xl overflow-hidden border border-slate-200 animate-in fade-in zoom-in-95 duration-200 max-h-[92vh] flex flex-col">
-        
-        {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50">
-          <div className="flex items-center gap-2">
-            <CreditCard className="w-5 h-5 text-emerald-600" />
-            <h2 className="font-extrabold text-sm sm:text-base text-slate-800">
-              {step === 'details' && 'تکمیل آدرس و انتخاب شیوه ارسال داروخانه'}
-              {step === 'payment_gateway' && 'درگاه امن پرداخت اینترنتی شاپرک (زرین‌پال)'}
-              {step === 'receipt' && 'رسید نهایی و ثبت سفارش داروخانه'}
-            </h2>
-          </div>
+    <ModalDialog
+      isOpen={isOpen}
+      onClose={onClose}
+      title={
+        step === 'details'
+          ? 'تکمیل اطلاعات ارسال و تسویه‌حساب'
+          : step === 'payment_gateway'
+          ? 'درگاه پرداخت اینترنتی شاپرک'
+          : 'فاکتور و رسید ثبت سفارش'
+      }
+      icon={<CreditCard className="w-5 h-5" />}
+      maxWidthClass="max-w-3xl"
+      closedBy={step === 'payment_gateway' ? 'closerequest' : 'any'}
+    >
+      {/* Progress Indicator */}
+      <nav aria-label="مراحل ثبت سفارش" className="mb-5 no-print">
+        <ol className="grid grid-cols-3 gap-2 text-[11px] font-bold text-center">
+          <li
+            aria-current={step === 'details' ? 'step' : undefined}
+            className={`py-2 rounded-xl border ${
+              step === 'details'
+                ? 'bg-teal-50 text-teal-800 border-teal-200'
+                : 'bg-slate-50 text-slate-500 border-slate-200'
+            }`}
+          >
+            ۱. نشانی و روش ارسال
+          </li>
+          <li
+            aria-current={step === 'payment_gateway' ? 'step' : undefined}
+            className={`py-2 rounded-xl border ${
+              step === 'payment_gateway'
+                ? 'bg-teal-50 text-teal-800 border-teal-200'
+                : 'bg-slate-50 text-slate-500 border-slate-200'
+            }`}
+          >
+            ۲. پرداخت شاپرک
+          </li>
+          <li
+            aria-current={step === 'receipt' ? 'step' : undefined}
+            className={`py-2 rounded-xl border ${
+              step === 'receipt'
+                ? 'bg-teal-50 text-teal-800 border-teal-200'
+                : 'bg-slate-50 text-slate-500 border-slate-200'
+            }`}
+          >
+            ۳. صدور کد رهگیری
+          </li>
+        </ol>
+      </nav>
 
-          {step !== 'payment_gateway' && (
-            <button
-              onClick={onClose}
-              className="p-1 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200 transition-colors"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          )}
-        </div>
-
-        {/* Modal Body */}
-        <div className="overflow-y-auto p-6 space-y-6 flex-1">
-          
-          {/* STEP 1: Address & Shipping & Coupon */}
-          {step === 'details' && (
-            <form onSubmit={handleStartPayment} className="space-y-6">
-              
-              {/* Recipient Details */}
-              <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-3">
-                <div className="flex items-center gap-2 text-xs font-bold text-slate-800">
-                  <MapPin className="w-4 h-4 text-emerald-600" />
-                  اطلاعات تحویل‌گیرنده و آدرس ارسال
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">نام و نام خانوادگی گیرنده</label>
-                    <input
-                      type="text"
-                      required
-                      value={address.recipientName}
-                      onChange={(e) => setAddress({ ...address, recipientName: e.target.value })}
-                      className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-xs focus:outline-emerald-600"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">شماره همراه (جهت هماهنگی پیک و دریافت کد رهگیری)</label>
-                    <input
-                      type="tel"
-                      required
-                      value={address.phone}
-                      onChange={(e) => setAddress({ ...address, phone: e.target.value })}
-                      className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-xs focus:outline-emerald-600 font-mono"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">استان</label>
-                    <input
-                      type="text"
-                      required
-                      value={address.province}
-                      onChange={(e) => setAddress({ ...address, province: e.target.value })}
-                      className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-xs focus:outline-emerald-600"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">شهر</label>
-                    <input
-                      type="text"
-                      required
-                      value={address.city}
-                      onChange={(e) => setAddress({ ...address, city: e.target.value })}
-                      className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-xs focus:outline-emerald-600"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">نشانی دقیق پستی</label>
-                  <textarea
-                    rows={2}
-                    required
-                    value={address.postalAddress}
-                    onChange={(e) => setAddress({ ...address, postalAddress: e.target.value })}
-                    className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-xs focus:outline-emerald-600"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">کد پستی ۱۰ رقمی</label>
-                  <input
-                    type="text"
-                    required
-                    maxLength={10}
-                    value={address.postalCode}
-                    onChange={(e) => setAddress({ ...address, postalCode: e.target.value })}
-                    className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-xs focus:outline-emerald-600 font-mono"
-                  />
-                </div>
-              </div>
-
-              {/* Shipping Carrier API Selection */}
-              <div className="space-y-3">
-                <div className="flex items-center justify-between text-xs font-bold text-slate-800">
-                  <span className="flex items-center gap-2">
-                    <Truck className="w-4 h-4 text-emerald-600" />
-                    انتخاب روش و حامل حمل و نقل (Shipping API)
-                  </span>
-                  {shippingCost === 0 && (
-                    <span className="text-[11px] text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-md font-bold">
-                      ارسال رایگان فعال است
-                    </span>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {SHIPPING_METHODS.map((method) => {
-                    const isSelected = selectedShipping === method.id;
-                    return (
-                      <div
-                        key={method.id}
-                        onClick={() => setSelectedShipping(method.id)}
-                        className={`p-3.5 rounded-2xl border-2 transition-all cursor-pointer flex flex-col justify-between ${
-                          isSelected
-                            ? 'border-emerald-600 bg-emerald-50/50 shadow-sm'
-                            : 'border-slate-200 bg-white hover:border-slate-300'
-                        }`}
-                      >
-                        <div>
-                          <div className="flex items-center justify-between mb-1.5">
-                            <span className="font-bold text-xs text-slate-900">{method.name}</span>
-                            <span className="text-[11px] font-mono text-emerald-800 font-bold">
-                              {shippingCost === 0 ? 'رایگان' : formatPrice(method.baseCost)}
-                            </span>
-                          </div>
-                          <p className="text-[11px] text-slate-500 leading-relaxed mb-2">
-                            {method.description}
-                          </p>
-                        </div>
-
-                        <div className="flex items-center justify-between text-[10px] text-slate-400 pt-2 border-t border-slate-100">
-                          <span>زمان تحویل: {method.estimatedTime}</span>
-                          <span className="font-semibold text-slate-600">{method.provider}</span>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Coupon Code section */}
-              <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-2">
-                <div className="text-xs font-bold text-slate-800">کد تخفیف داروخانه</div>
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    placeholder="کد تخفیف (مثلاً SALAMAT10)"
-                    value={couponCode}
-                    onChange={(e) => setCouponCode(e.target.value)}
-                    className="flex-1 bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-mono uppercase focus:outline-emerald-600"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleApplyCoupon}
-                    className="bg-slate-800 hover:bg-slate-900 text-white px-4 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer"
-                  >
-                    اعمال کد
-                  </button>
-                </div>
-                {couponMessage && (
-                  <p className={`text-[11px] font-medium ${couponMessage.isError ? 'text-rose-600' : 'text-emerald-700'}`}>
-                    {couponMessage.text}
-                  </p>
-                )}
-              </div>
-
-              {/* Payment Gateway Picker */}
-              <div className="space-y-2">
-                <div className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                  <CreditCard className="w-4 h-4 text-emerald-600" />
-                  انتخاب درگاه پرداخت آنلاین شاپرک
-                </div>
-                <div className="grid grid-cols-3 gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setGateway('zarinpal')}
-                    className={`p-3 rounded-2xl border-2 text-center transition-all ${
-                      gateway === 'zarinpal'
-                        ? 'border-amber-500 bg-amber-50/50 font-bold text-amber-900 shadow-xs'
-                        : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
-                    }`}
-                  >
-                    <div className="text-xs font-bold mb-0.5">زرین‌پال (ZarinPal)</div>
-                    <div className="text-[10px] text-slate-400">درگاه واسط رسمی شاپرک</div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setGateway('mellat')}
-                    className={`p-3 rounded-2xl border-2 text-center transition-all ${
-                      gateway === 'mellat'
-                        ? 'border-emerald-600 bg-emerald-50/50 font-bold text-emerald-900 shadow-xs'
-                        : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
-                    }`}
-                  >
-                    <div className="text-xs font-bold mb-0.5">به‌پرداخت ملت</div>
-                    <div className="text-[10px] text-slate-400">درگاه مستقیم بانکی</div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setGateway('saman')}
-                    className={`p-3 rounded-2xl border-2 text-center transition-all ${
-                      gateway === 'saman'
-                        ? 'border-blue-600 bg-blue-50/50 font-bold text-blue-900 shadow-xs'
-                        : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
-                    }`}
-                  >
-                    <div className="text-xs font-bold mb-0.5">پرداخت الکترونیک سامان</div>
-                    <div className="text-[10px] text-slate-400">درگاه شاپرک سپ</div>
-                  </button>
-                </div>
-              </div>
-
-              {/* Summary & Submit */}
-              <div className="p-4 bg-emerald-50/60 rounded-2xl border border-emerald-100 space-y-2 text-xs">
-                <div className="flex justify-between text-slate-600">
-                  <span>مبلغ کل محصولات:</span>
-                  <span>{formatPrice(totalProductsPrice)}</span>
-                </div>
-                <div className="flex justify-between text-slate-600">
-                  <span>هزینه حمل و نقل ({currentShippingMethod.name}):</span>
-                  <span>{shippingCost === 0 ? 'رایگان' : formatPrice(shippingCost)}</span>
-                </div>
-                {appliedDiscount > 0 && (
-                  <div className="flex justify-between text-emerald-700 font-semibold">
-                    <span>تخفیف اعمال شده:</span>
-                    <span>- {formatPrice(appliedDiscount)}</span>
-                  </div>
-                )}
-                <div className="flex justify-between items-center text-sm font-extrabold text-slate-900 pt-2 border-t border-emerald-200">
-                  <span>مبلغ قابل پرداخت:</span>
-                  <span className="text-base text-emerald-800">{formatPrice(finalAmount)}</span>
-                </div>
-              </div>
-
-              <button
-                type="submit"
-                className="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-3.5 rounded-xl text-xs font-bold shadow-md shadow-emerald-600/20 flex items-center justify-center gap-2 transition-all cursor-pointer"
-              >
-                <span>اتصال به درگاه پرداخت شاپرک و نهایی کردن خرید</span>
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-            </form>
-          )}
-
-          {/* STEP 2: Simulated Shaparak Payment Portal */}
-          {step === 'payment_gateway' && (
-            <div className="space-y-6">
-              {/* Shaparak Mock Header */}
-              <div className="p-4 bg-gradient-to-r from-amber-600 to-yellow-600 rounded-2xl text-white flex items-center justify-between shadow-md">
-                <div>
-                  <div className="text-[11px] opacity-90">شبکه الکترونیکی پرداخت کارت (شاپرک)</div>
-                  <div className="font-extrabold text-base">درگاه پرداخت اینترنتی {gateway === 'zarinpal' ? 'زرین‌پال' : 'شاپرک بانکی'}</div>
-                </div>
-                <div className="flex items-center gap-2 bg-black/20 px-3 py-1.5 rounded-xl text-xs font-mono">
-                  <Clock className="w-4 h-4 text-amber-200" />
-                  <span>۰۹:۵۴</span>
-                </div>
-              </div>
-
-              {/* Order Info in Gateway */}
-              <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-2 text-xs">
-                <div className="flex justify-between text-slate-600">
-                  <span>پذیرنده:</span>
-                  <span className="font-bold text-slate-800">داروخانه آنلاین سلامت (دکتر خیرخواه)</span>
-                </div>
-                <div className="flex justify-between text-slate-600">
-                  <span>شماره پذیرنده (Terminal ID):</span>
-                  <span className="font-mono text-slate-800">۹۸۴۲۱۱۰۴</span>
-                </div>
-                <div className="flex justify-between items-center text-sm font-bold text-slate-900 pt-2 border-t border-slate-200">
-                  <span>مبلغ فاکتور:</span>
-                  <span className="text-emerald-700 font-extrabold">{formatPrice(finalAmount)}</span>
-                </div>
-              </div>
-
-              {/* Card Inputs */}
-              <div className="space-y-3">
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">شماره کارت بانکی (عضو شتاب)</label>
-                  <input
-                    type="text"
-                    value={cardNumber}
-                    onChange={(e) => setCardNumber(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-300 rounded-xl p-2.5 text-xs font-mono tracking-widest text-left"
-                    dir="ltr"
-                  />
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">کد شناسایی دوم (CVV2)</label>
-                    <input
-                      type="password"
-                      maxLength={4}
-                      value={cvv2}
-                      onChange={(e) => setCvv2(e.target.value)}
-                      className="w-full bg-slate-50 border border-slate-300 rounded-xl p-2.5 text-xs font-mono text-left"
-                      dir="ltr"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">رمز پویا (یکبار مصرف پیامکی)</label>
-                    <div className="flex gap-1.5">
-                      <input
-                        type="text"
-                        value={otpCode}
-                        onChange={(e) => setOtpCode(e.target.value)}
-                        className="flex-1 bg-slate-50 border border-slate-300 rounded-xl p-2.5 text-xs font-mono text-left"
-                        dir="ltr"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => alert('رمز پویا مجدداً پیامک شد: ۸۴۹۲۰۱')}
-                        className="bg-amber-100 text-amber-900 text-[10px] px-2.5 rounded-xl font-bold whitespace-nowrap"
-                      >
-                        دریافت رمز پویا
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Action Buttons */}
-              <div className="grid grid-cols-2 gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setStep('details')}
-                  className="p-3 border border-slate-300 hover:bg-slate-100 rounded-xl text-xs font-bold text-slate-700 transition-colors"
-                >
-                  انصراف و بازگشت
-                </button>
-                <button
-                  type="button"
-                  onClick={handleExecutePayment}
-                  disabled={isProcessingPayment}
-                  className="p-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-all shadow-md shadow-emerald-600/20 flex items-center justify-center gap-2 cursor-pointer"
-                >
-                  {isProcessingPayment ? (
-                    <span>در حال اتصال و تایید تراکنش شاپرک...</span>
-                  ) : (
-                    <>
-                      <CheckCircle2 className="w-4 h-4" />
-                      <span>پرداخت موفق آزمایشی</span>
-                    </>
-                  )}
-                </button>
-              </div>
-
-              <div className="text-[11px] text-center text-slate-400">
-                این درگاه پرداخت به صورت محیط تست Sandbox شاپرک شبیه‌سازی شده است.
-              </div>
+      {/* STEP 1: ADDRESS & SHIPPING */}
+      {step === 'details' && (
+        <form onSubmit={handleStartPayment} className="space-y-5 text-xs">
+          <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-3">
+            <div className="font-bold text-slate-900 flex items-center gap-1.5">
+              <MapPin className="w-4 h-4 text-teal-600" />
+              <span>مشخصات گیرنده مرسوله</span>
             </div>
-          )}
 
-          {/* STEP 3: Receipt & Confirmation */}
-          {step === 'receipt' && completedOrder && (
-            <div className="space-y-6 text-center">
-              
-              <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto">
-                <CheckCircle2 className="w-9 h-9" />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="chk-name" className="block font-semibold text-slate-700 mb-1">
+                  نام و نام خانوادگی گیرنده *
+                </label>
+                <input
+                  id="chk-name"
+                  type="text"
+                  required
+                  autoComplete="name"
+                  placeholder="مثلاً: سارا محمدی"
+                  value={address.recipientName}
+                  onChange={(e) => setAddress({ ...address, recipientName: e.target.value })}
+                  className="w-full bg-white border border-slate-200 rounded-xl p-2.5 focus:outline-none focus:border-teal-600"
+                />
               </div>
 
               <div>
-                <h3 className="text-lg font-black text-slate-900 mb-1">
-                  پرداخت با موفقیت انجام و سفارش ثبت شد!
-                </h3>
-                <p className="text-xs text-slate-500">
-                  داروخانه سلامت در حال آماده‌سازی و بسته‌بندی مرسوله شما می‌باشد.
-                </p>
+                <label htmlFor="chk-phone" className="block font-semibold text-slate-700 mb-1">
+                  شماره موبایل *
+                </label>
+                <input
+                  id="chk-phone"
+                  type="tel"
+                  inputMode="numeric"
+                  autoComplete="tel"
+                  required
+                  placeholder="09123456789"
+                  value={address.phone}
+                  onChange={(e) => setAddress({ ...address, phone: e.target.value })}
+                  className="w-full bg-white border border-slate-200 rounded-xl p-2.5 font-mono focus:outline-none focus:border-teal-600"
+                  dir="ltr"
+                />
               </div>
 
-              {/* Receipt Box */}
-              <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 text-xs space-y-3 text-right">
-                <div className="flex justify-between py-1 border-b border-slate-200/60">
-                  <span className="text-slate-500">شماره سفارش داروخانه:</span>
-                  <span className="font-bold text-slate-800 font-mono">{completedOrder.orderNumber}</span>
-                </div>
-                <div className="flex justify-between py-1 border-b border-slate-200/60">
-                  <span className="text-slate-500">کد مرجع تراکنش بانکی (RefID):</span>
-                  <span className="font-bold text-emerald-700 font-mono">{completedOrder.bankRefId}</span>
-                </div>
-                <div className="flex justify-between py-1 border-b border-slate-200/60">
-                  <span className="text-slate-500">روش ارسال:</span>
-                  <span className="font-bold text-slate-800">{currentShippingMethod.name}</span>
-                </div>
-                <div className="flex justify-between items-center py-1 border-b border-slate-200/60">
-                  <span className="text-slate-500">کد رهگیری مرسوله:</span>
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono font-bold text-slate-900">{completedOrder.shippingTrackingCode}</span>
-                    <button
-                      onClick={() => {
-                        if (completedOrder.shippingTrackingCode) {
-                          navigator.clipboard.writeText(completedOrder.shippingTrackingCode);
-                          setCopiedTracking(true);
-                          setTimeout(() => setCopiedTracking(false), 2000);
-                        }
-                      }}
-                      className="p-1 text-slate-400 hover:text-slate-700 rounded transition-colors"
-                      title="کپی کد رهگیری"
-                    >
-                      <Copy className="w-3.5 h-3.5" />
-                    </button>
-                    {copiedTracking && <span className="text-[10px] text-emerald-600">کپی شد!</span>}
-                  </div>
-                </div>
-                <div className="flex justify-between py-1">
-                  <span className="text-slate-500">مبلغ پرداخت شده:</span>
-                  <span className="font-extrabold text-emerald-800 text-sm">{formatPrice(completedOrder.finalAmount)}</span>
-                </div>
+              <div>
+                <label htmlFor="chk-prov" className="block font-semibold text-slate-700 mb-1">
+                  استان *
+                </label>
+                <input
+                  id="chk-prov"
+                  type="text"
+                  required
+                  autoComplete="address-level1"
+                  value={address.province}
+                  onChange={(e) => setAddress({ ...address, province: e.target.value })}
+                  className="w-full bg-white border border-slate-200 rounded-xl p-2.5 focus:outline-none focus:border-teal-600"
+                />
               </div>
 
-              {/* Items Purchased List */}
-              <div className="text-right">
-                <div className="text-xs font-bold text-slate-800 mb-2">اقلام فاکتور شده:</div>
-                <div className="space-y-2">
-                  {completedOrder.items.map((it, idx) => (
-                    <div key={idx} className="flex items-center justify-between p-2.5 bg-white border border-slate-200 rounded-xl text-xs">
-                      <div className="flex items-center gap-2">
-                        <img src={it.image} alt={it.productName} className="w-8 h-8 rounded-lg object-cover" />
-                        <span className="font-medium text-slate-800">{it.productName}</span>
+              <div>
+                <label htmlFor="chk-city" className="block font-semibold text-slate-700 mb-1">
+                  شهر *
+                </label>
+                <input
+                  id="chk-city"
+                  type="text"
+                  required
+                  autoComplete="address-level2"
+                  value={address.city}
+                  onChange={(e) => setAddress({ ...address, city: e.target.value })}
+                  className="w-full bg-white border border-slate-200 rounded-xl p-2.5 focus:outline-none focus:border-teal-600"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="chk-addr" className="block font-semibold text-slate-700 mb-1">
+                نشانی کامل پستی (خیابان، کوچه، پلاک، واحد) *
+              </label>
+              <textarea
+                id="chk-addr"
+                rows={2}
+                required
+                autoComplete="street-address"
+                placeholder="نشانی دقیق جهت تحویل پیک یا مامور پست..."
+                value={address.postalAddress}
+                onChange={(e) => setAddress({ ...address, postalAddress: e.target.value })}
+                className="w-full bg-white border border-slate-200 rounded-xl p-2.5 focus:outline-none focus:border-teal-600"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="chk-zip" className="block font-semibold text-slate-700 mb-1">
+                  کد پستی ۱۰ رقمی (اختیاری در تهران)
+                </label>
+                <input
+                  id="chk-zip"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="postal-code"
+                  maxLength={10}
+                  placeholder="1969814321"
+                  value={address.postalCode}
+                  onChange={(e) => setAddress({ ...address, postalCode: e.target.value })}
+                  className="w-full bg-white border border-slate-200 rounded-xl p-2.5 font-mono focus:outline-none focus:border-teal-600"
+                  dir="ltr"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="chk-note" className="block font-semibold text-slate-700 mb-1">
+                  توضیحات سفارش (اختیاری)
+                </label>
+                <input
+                  id="chk-note"
+                  type="text"
+                  placeholder="ساعت حضور یا توضیح برای پیک..."
+                  value={customerNotes}
+                  onChange={(e) => setCustomerNotes(e.target.value)}
+                  className="w-full bg-white border border-slate-200 rounded-xl p-2.5 focus:outline-none focus:border-teal-600"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Shipping Options */}
+          <fieldset className="space-y-2.5">
+            <legend className="font-bold text-slate-900 flex items-center gap-1.5 mb-1">
+              <Truck className="w-4 h-4 text-teal-600" />
+              <span>روش ارسال مرسوله</span>
+            </legend>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {SHIPPING_METHODS.map((method) => {
+                const isSelected = selectedShipping === method.id;
+                return (
+                  <label
+                    key={method.id}
+                    className={`p-3.5 rounded-2xl border transition-all cursor-pointer flex items-start gap-2.5 ${
+                      isSelected
+                        ? 'border-teal-600 bg-teal-50/40'
+                        : 'border-slate-200 bg-white hover:border-slate-300'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="shippingMethod"
+                      value={method.id}
+                      checked={isSelected}
+                      onChange={() => setSelectedShipping(method.id)}
+                      className="mt-1"
+                    />
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-slate-900">{method.name}</span>
+                        <span className="font-bold text-teal-700">
+                          {shippingCost === 0 ? 'رایگان' : formatPrice(method.baseCost)}
+                        </span>
                       </div>
-                      <div className="text-slate-600">
-                        {toPersianDigits(it.quantity)} عدد · {formatPrice(it.priceAtPurchase * it.quantity)}
+                      <div className="text-[11px] text-slate-500 mt-1">
+                        تحویل: {method.estimatedTime}
                       </div>
                     </div>
+                  </label>
+                );
+              })}
+            </div>
+          </fieldset>
+
+          {/* Coupon Code */}
+          <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-bold text-slate-800 flex items-center gap-1.5">
+                <Tag className="w-4 h-4 text-teal-600" />
+                <span>کد تخفیف</span>
+              </span>
+              {activeCoupons.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] text-slate-400">کدهای فعال:</span>
+                  {activeCoupons.slice(0, 3).map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => applyCodeString(c.code)}
+                      className="text-[10px] font-mono font-bold bg-white hover:bg-teal-50 text-teal-700 border border-teal-200 px-2 py-0.5 rounded-md cursor-pointer"
+                    >
+                      {c.code}
+                    </button>
                   ))}
                 </div>
-              </div>
-
-              {/* Actions */}
-              <div className="flex gap-3">
-                <button
-                  onClick={() => window.print()}
-                  className="flex-1 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                >
-                  <Printer className="w-4 h-4" />
-                  <span>چاپ فاکتور رسمی</span>
-                </button>
-                <button
-                  onClick={onClose}
-                  className="flex-1 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md shadow-emerald-600/20 transition-all cursor-pointer"
-                >
-                  بازگشت به فروشگاه
-                </button>
-              </div>
-
+              )}
             </div>
-          )}
 
+            <div className="flex gap-2">
+              <input
+                type="text"
+                aria-label="کد تخفیف"
+                placeholder="کد تخفیف را وارد کنید"
+                value={couponInput}
+                onChange={(e) => setCouponInput(e.target.value)}
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                className="flex-1 bg-white border border-slate-200 rounded-xl px-3 py-2 font-mono uppercase focus:outline-none focus:border-teal-600"
+                dir="ltr"
+              />
+              <button
+                type="button"
+                onClick={() => applyCodeString(couponInput)}
+                className="bg-slate-900 hover:bg-slate-800 text-white px-4 py-2 rounded-xl font-bold cursor-pointer"
+              >
+                اعمال کد
+              </button>
+            </div>
+            {couponFeedback && (
+              <p
+                role="status"
+                className={`text-[11px] font-semibold ${
+                  couponFeedback.isError ? 'text-rose-600' : 'text-teal-700'
+                }`}
+              >
+                {couponFeedback.text}
+              </p>
+            )}
+          </div>
+
+          {/* Gateway & Total Summary */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+            <fieldset className="space-y-2">
+              <legend className="font-bold text-slate-800 mb-1">درگاه پرداخت بانکی</legend>
+              <div className="grid grid-cols-3 gap-2">
+                {(
+                  [
+                    { id: 'zarinpal', label: 'زرین‌پال' },
+                    { id: 'mellat', label: 'بانک ملت' },
+                    { id: 'saman', label: 'بانک سامان' },
+                  ] as const
+                ).map((g) => (
+                  <button
+                    key={g.id}
+                    type="button"
+                    onClick={() => setGateway(g.id)}
+                    className={`py-2.5 px-2 rounded-xl border font-bold text-center cursor-pointer ${
+                      gateway === g.id
+                        ? 'border-teal-600 bg-teal-50 text-teal-800'
+                        : 'border-slate-200 bg-white text-slate-600'
+                    }`}
+                  >
+                    {g.label}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+
+            <div className="p-4 bg-teal-50/60 rounded-2xl border border-teal-200/80 space-y-1.5">
+              <div className="flex justify-between text-slate-600">
+                <span>جمع اقلام:</span>
+                <span>{formatPrice(totalProductsPrice)}</span>
+              </div>
+              <div className="flex justify-between text-slate-600">
+                <span>هزینه ارسال:</span>
+                <span>{shippingCost === 0 ? 'رایگان' : formatPrice(shippingCost)}</span>
+              </div>
+              {appliedDiscount > 0 && (
+                <div className="flex justify-between text-teal-700 font-semibold">
+                  <span>تخفیف ({appliedCoupon?.code}):</span>
+                  <span>- {formatPrice(appliedDiscount)}</span>
+                </div>
+              )}
+              <div className="flex justify-between text-sm font-black text-slate-900 pt-1.5 border-t border-teal-200">
+                <span>قابل پرداخت:</span>
+                <span className="text-teal-800">{formatPrice(finalAmount)}</span>
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            className="w-full bg-teal-600 hover:bg-teal-700 text-white py-3.5 rounded-xl font-bold flex items-center justify-center gap-2 shadow-xs transition-colors cursor-pointer"
+          >
+            <span>پرداخت آنلاین {formatPrice(finalAmount)}</span>
+            <ChevronLeft className="w-4 h-4" />
+          </button>
+        </form>
+      )}
+
+      {/* STEP 2: PAYMENT GATEWAY */}
+      {step === 'payment_gateway' && (
+        <div className="space-y-5 text-xs">
+          <div className="p-4 bg-slate-900 rounded-2xl text-white flex items-center justify-between">
+            <div>
+              <div className="text-[11px] text-slate-400">شبکه الکترونیکی پرداخت کارت (شاپرک)</div>
+              <div className="font-bold text-sm mt-0.5">
+                درگاه امن{' '}
+                {gateway === 'zarinpal'
+                  ? 'زرین‌پال'
+                  : gateway === 'mellat'
+                  ? 'به‌پرداخت ملت'
+                  : 'پرداخت الکترونیک سامان'}
+              </div>
+            </div>
+            <div className="text-left">
+              <div className="text-[11px] text-slate-400">مبلغ قابل پرداخت</div>
+              <div className="font-black text-sm text-teal-300">{formatPrice(finalAmount)}</div>
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            <div>
+              <label htmlFor="cc-num" className="block font-semibold text-slate-700 mb-1">
+                شماره ۱۶ رقمی کارت بانکی
+              </label>
+              <input
+                id="cc-num"
+                type="text"
+                inputMode="numeric"
+                autoComplete="cc-number"
+                value={cardNumber}
+                onChange={(e) => setCardNumber(e.target.value)}
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 font-mono tracking-widest text-left focus:outline-none focus:border-teal-600"
+                dir="ltr"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="cc-cvv" className="block font-semibold text-slate-700 mb-1">
+                  کد CVV2
+                </label>
+                <input
+                  id="cc-cvv"
+                  type="password"
+                  inputMode="numeric"
+                  autoComplete="cc-csc"
+                  maxLength={4}
+                  value={cvv2}
+                  onChange={(e) => setCvv2(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 font-mono text-left focus:outline-none focus:border-teal-600"
+                  dir="ltr"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="cc-otp" className="block font-semibold text-slate-700 mb-1">
+                  رمز دوم پویا
+                </label>
+                <input
+                  id="cc-otp"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  value={otpCode}
+                  onChange={(e) => setOtpCode(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 font-mono text-left focus:outline-none focus:border-teal-600"
+                  dir="ltr"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 pt-2">
+            <button
+              type="button"
+              onClick={() => setStep('details')}
+              className="py-3 rounded-xl border border-slate-200 hover:bg-slate-50 font-bold text-slate-700 cursor-pointer"
+            >
+              بازگشت و ویرایش آدرس
+            </button>
+            <button
+              type="button"
+              onClick={handleExecutePayment}
+              disabled={isProcessingPayment}
+              className="py-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+            >
+              <CheckCircle2 className="w-4 h-4" />
+              <span>
+                {isProcessingPayment
+                  ? 'در حال تایید تراکنش...'
+                  : `تایید و پرداخت ${formatPrice(finalAmount)}`}
+              </span>
+            </button>
+          </div>
         </div>
+      )}
 
-      </div>
-    </div>
+      {/* STEP 3: RECEIPT */}
+      {step === 'receipt' && completedOrder && (
+        <div className="printable-invoice space-y-5 text-xs text-center">
+          <div className="w-14 h-14 rounded-2xl bg-emerald-50 text-emerald-600 border border-emerald-200 flex items-center justify-center mx-auto">
+            <CheckCircle2 className="w-8 h-8" />
+          </div>
+
+          <div>
+            <h3 className="text-base font-black text-slate-900">سفارش شما با موفقیت ثبت شد</h3>
+            <p className="text-slate-500 mt-0.5">
+              واحد بسته‌بندی داروخانه سفارش شما را آماده و ارسال خواهد کرد.
+            </p>
+          </div>
+
+          <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-2.5 text-right">
+            <div className="flex justify-between">
+              <span className="text-slate-500">شماره سفارش:</span>
+              <strong className="font-mono text-slate-900">{completedOrder.orderNumber}</strong>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-slate-500">شماره پیگیری بانکی:</span>
+              <strong className="font-mono text-teal-700">{completedOrder.bankRefId}</strong>
+            </div>
+            <div className="flex justify-between items-center">
+              <span className="text-slate-500">کد رهگیری ارسال:</span>
+              <div className="flex items-center gap-1.5">
+                <strong className="font-mono text-slate-900">
+                  {completedOrder.shippingTrackingCode}
+                </strong>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (completedOrder.shippingTrackingCode) {
+                      navigator.clipboard.writeText(completedOrder.shippingTrackingCode);
+                      setCopiedTracking(true);
+                      setTimeout(() => setCopiedTracking(false), 2000);
+                    }
+                  }}
+                  className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer no-print"
+                  title="کپی کد رهگیری"
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                </button>
+                {copiedTracking && <span className="text-[10px] text-teal-600">کپی شد</span>}
+              </div>
+            </div>
+            <div className="flex justify-between pt-2 border-t border-slate-200 text-sm font-black">
+              <span>مبلغ پرداخت‌شده:</span>
+              <span className="text-teal-700">{formatPrice(completedOrder.finalAmount)}</span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 no-print">
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <Printer className="w-4 h-4" />
+              <span>چاپ فاکتور</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onOpenTracking();
+              }}
+              className="py-2.5 bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 rounded-xl font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <PackageSearch className="w-4 h-4" />
+              <span>پیگیری سفارش</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onClose}
+              className="py-2.5 bg-teal-600 hover:bg-teal-700 text-white rounded-xl font-bold cursor-pointer"
+            >
+              بازگشت به فروشگاه
+            </button>
+          </div>
+        </div>
+      )}
+    </ModalDialog>
   );
 };

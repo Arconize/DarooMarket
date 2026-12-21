@@ -1,97 +1,127 @@
-import React, { useState, useEffect } from 'react';
-import { 
-  Sparkles, 
-  ShieldCheck, 
-  Truck, 
-  PhoneCall, 
-  FileText, 
-  Filter, 
-  ArrowUpDown, 
-  Pill, 
-  CheckCircle2, 
-  Clock, 
-  ChevronRight,
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  ShieldCheck,
+  Truck,
+  PhoneCall,
+  FileText,
+  ArrowUpDown,
+  CheckCircle2,
   Flame,
   Award,
   Search,
-  MessageSquare
+  Sparkles,
+  PackageSearch,
+  ChevronLeft,
 } from 'lucide-react';
-import { Product, CartItem, Order, Review, PrescriptionRequest, UserSession } from './types/pharmacy';
-import { INITIAL_PRODUCTS, INITIAL_ORDERS, INITIAL_REVIEWS, INITIAL_PRESCRIPTIONS, CATEGORIES_CONFIG } from './data/mockData';
+import {
+  Product,
+  ProductCategory,
+  CartItem,
+  Order,
+  Review,
+  PrescriptionRequest,
+  UserSession,
+  Coupon,
+  StoreSettings,
+} from './types/pharmacy';
+import {
+  INITIAL_PRODUCTS,
+  INITIAL_ORDERS,
+  INITIAL_REVIEWS,
+  INITIAL_PRESCRIPTIONS,
+  INITIAL_COUPONS,
+  INITIAL_STORE_SETTINGS,
+  CATEGORIES_CONFIG,
+} from './data/mockData';
 import { Header } from './components/Header';
 import { ProductCard } from './components/ProductCard';
 import { ProductDetailModal } from './components/ProductDetailModal';
 import { CartDrawer } from './components/CartDrawer';
 import { CheckoutModal } from './components/CheckoutModal';
 import { PrescriptionUploadModal } from './components/PrescriptionUploadModal';
+import { OrderTrackingModal } from './components/OrderTrackingModal';
 import { OtpAuthModal } from './components/OtpAuthModal';
-import { FastApiHelperModal } from './components/FastApiHelperModal';
 import { AdminPanel } from './components/AdminPanel';
 import { Footer } from './components/Footer';
-import { formatPrice, toPersianDigits } from './utils/formatters';
+import { formatPrice, toPersianDigits, calculateDiscountPercent } from './utils/formatters';
+
+function loadStorage<T>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
 
 export default function App() {
-  // Persistent Products
-  const [products, setProducts] = useState<Product[]>(() => {
-    const saved = localStorage.getItem('pharmacy_products');
-    return saved ? JSON.parse(saved) : INITIAL_PRODUCTS;
-  });
-
-  // Persistent Cart
-  const [cart, setCart] = useState<CartItem[]>(() => {
-    const saved = localStorage.getItem('pharmacy_cart');
-    return saved ? JSON.parse(saved) : [];
-  });
-
-  // Persistent Orders
-  const [orders, setOrders] = useState<Order[]>(() => {
-    const saved = localStorage.getItem('pharmacy_orders');
-    return saved ? JSON.parse(saved) : INITIAL_ORDERS;
-  });
-
-  // Persistent Reviews
-  const [reviews, setReviews] = useState<Review[]>(() => {
-    const saved = localStorage.getItem('pharmacy_reviews');
-    return saved ? JSON.parse(saved) : INITIAL_REVIEWS;
-  });
-
-  // Persistent Prescriptions
+  const [products, setProducts] = useState<Product[]>(() =>
+    loadStorage('pharmacy_products', INITIAL_PRODUCTS)
+  );
+  const [cart, setCart] = useState<CartItem[]>(() => loadStorage('pharmacy_cart', []));
+  const [orders, setOrders] = useState<Order[]>(() =>
+    loadStorage('pharmacy_orders', INITIAL_ORDERS)
+  );
+  const [reviews, setReviews] = useState<Review[]>(() =>
+    loadStorage('pharmacy_reviews', INITIAL_REVIEWS)
+  );
   const [prescriptions, setPrescriptions] = useState<PrescriptionRequest[]>(() => {
-    const saved = localStorage.getItem('pharmacy_prescriptions');
-    return saved ? JSON.parse(saved) : INITIAL_PRESCRIPTIONS;
+    const loaded = loadStorage<PrescriptionRequest[]>(
+      'pharmacy_prescriptions',
+      INITIAL_PRESCRIPTIONS
+    );
+    return loaded.map((p, idx) => ({
+      ...p,
+      trackingCode: p.trackingCode || `RX-${480000 + idx}`,
+    }));
   });
+  const [coupons, setCoupons] = useState<Coupon[]>(() =>
+    loadStorage('pharmacy_coupons', INITIAL_COUPONS)
+  );
+  const [settings, setSettings] = useState<StoreSettings>(() =>
+    loadStorage('pharmacy_settings', INITIAL_STORE_SETTINGS)
+  );
+  const [wishlist, setWishlist] = useState<string[]>(() => loadStorage('pharmacy_wishlist', []));
+  const [user, setUser] = useState<UserSession | null>(() =>
+    loadStorage('pharmacy_user', null)
+  );
 
-  // Persistent User
-  const [user, setUser] = useState<UserSession | null>(() => {
-    const saved = localStorage.getItem('pharmacy_user');
-    return saved ? JSON.parse(saved) : null;
-  });
-
-  // Store View / Admin View
+  // View Mode
   const [isAdminView, setIsAdminView] = useState(false);
 
-  // Modals state
+  // Modals
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   const [isPrescriptionOpen, setIsPrescriptionOpen] = useState(false);
+  const [isTrackingOpen, setIsTrackingOpen] = useState(false);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
-  const [isBackendDocOpen, setIsBackendDocOpen] = useState(false);
 
-  // Filters & Search
+  // Storefront Filters
   const [activeCategory, setActiveCategory] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [onlyInStock, setOnlyInStock] = useState(false);
   const [onlySpecialOffers, setOnlySpecialOffers] = useState(false);
+  const [onlyWishlist, setOnlyWishlist] = useState(false);
   const [sortBy, setSortBy] = useState<'popular' | 'cheap' | 'expensive' | 'rating'>('popular');
 
-  // Recently added animation indicator
-  const [justAddedId, setJustAddedId] = useState<string | null>(null);
+  // Toast
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  // Sync state to LocalStorage
+  const showToast = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => {
+      setToastMessage((curr) => (curr === msg ? null : curr));
+    }, 3200);
+  };
+
+  // Persist to localStorage safely
   useEffect(() => {
-    localStorage.setItem('pharmacy_products', JSON.stringify(products));
+    try {
+      localStorage.setItem('pharmacy_products', JSON.stringify(products));
+    } catch {
+      showToast('فضای ذخیره‌سازی مرورگر پر شده است؛ لطفاً تصاویر سبک‌تر انتخاب کنید.');
+    }
   }, [products]);
 
   useEffect(() => {
@@ -111,6 +141,18 @@ export default function App() {
   }, [prescriptions]);
 
   useEffect(() => {
+    localStorage.setItem('pharmacy_coupons', JSON.stringify(coupons));
+  }, [coupons]);
+
+  useEffect(() => {
+    localStorage.setItem('pharmacy_settings', JSON.stringify(settings));
+  }, [settings]);
+
+  useEffect(() => {
+    localStorage.setItem('pharmacy_wishlist', JSON.stringify(wishlist));
+  }, [wishlist]);
+
+  useEffect(() => {
     if (user) {
       localStorage.setItem('pharmacy_user', JSON.stringify(user));
     } else {
@@ -118,199 +160,286 @@ export default function App() {
     }
   }, [user]);
 
-  // Toast Helper
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3000);
-  };
+  // Keep cart items synchronized if admin edits product price/image/stock or deletes a product
+  useEffect(() => {
+    setCart((prev) =>
+      prev
+        .map((item) => {
+          const fresh = products.find((p) => p.id === item.product.id);
+          if (!fresh || fresh.isActive === false || fresh.stock <= 0) return null;
+          return {
+            product: fresh,
+            quantity: Math.min(item.quantity, fresh.stock),
+          };
+        })
+        .filter(Boolean) as CartItem[]
+    );
+  }, [products]);
 
-  // Cart operations
+  // Cart Handlers
   const handleAddToCart = (product: Product, quantity = 1, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
     if (product.stock <= 0) return;
 
-    setCart(prev => {
-      const existing = prev.find(item => item.product.id === product.id);
+    setCart((prev) => {
+      const existing = prev.find((item) => item.product.id === product.id);
       if (existing) {
-        return prev.map(item => 
-          item.product.id === product.id 
-            ? { ...item, quantity: Math.min(product.stock, item.quantity + quantity) } 
+        return prev.map((item) =>
+          item.product.id === product.id
+            ? { ...item, quantity: Math.min(product.stock, item.quantity + quantity) }
             : item
         );
       }
       return [...prev, { product, quantity: Math.min(product.stock, quantity) }];
     });
 
-    setJustAddedId(product.id);
-    setTimeout(() => setJustAddedId(null), 1200);
     showToast(`«${product.name}» به سبد خرید اضافه شد.`);
   };
 
-  const handleUpdateCartQuantity = (productId: string, delta: number) => {
-    setCart(prev => {
-      return prev
-        .map(item => {
+  const handleUpdateCartQuantity = (productId: string, delta: number, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    setCart((prev) =>
+      prev
+        .map((item) => {
           if (item.product.id === productId) {
-            const newQty = item.quantity + delta;
-            return newQty > 0 ? { ...item, quantity: Math.min(item.product.stock, newQty) } : null;
+            const nextQty = item.quantity + delta;
+            return nextQty > 0
+              ? { ...item, quantity: Math.min(item.product.stock, nextQty) }
+              : null;
           }
           return item;
         })
-        .filter(Boolean) as CartItem[];
-    });
+        .filter(Boolean) as CartItem[]
+    );
   };
 
-  const handleRemoveCartItem = (productId: string) => {
-    setCart(prev => prev.filter(item => item.product.id !== productId));
+  const handleToggleWishlist = (productId: string, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    setWishlist((prev) =>
+      prev.includes(productId) ? prev.filter((id) => id !== productId) : [...prev, productId]
+    );
   };
 
-  const handleClearCart = () => {
-    setCart([]);
+  // Order creation: deduct stock & increment coupon usage
+  const handleOrderCreated = (newOrder: Order) => {
+    setOrders((prev) => [newOrder, ...prev]);
+    setProducts((prev) =>
+      prev.map((prod) => {
+        const bought = newOrder.items.find((i) => i.productId === prod.id);
+        if (!bought) return prod;
+        return { ...prod, stock: Math.max(0, prod.stock - bought.quantity) };
+      })
+    );
+    if (newOrder.couponCode) {
+      setCoupons((prev) =>
+        prev.map((c) =>
+          c.code.toUpperCase() === newOrder.couponCode?.toUpperCase()
+            ? { ...c, usedCount: c.usedCount + 1 }
+            : c
+        )
+      );
+    }
+    showToast(`سفارش ${newOrder.orderNumber} با موفقیت ثبت شد.`);
   };
 
-  // Review submission
-  const handleReviewSubmit = (productId: string, rating: number, comment: string, name: string) => {
-    const newRev: Review = {
-      id: `rev-${Date.now()}`,
-      productId,
-      userName: name,
-      userPhoneMasked: '۰۹۱۲***۷۷۶۶',
-      rating,
-      comment,
-      date: 'لحظاتی پیش',
-      isApproved: false, // Moderated by pharmacist
-      purchaseVerified: true
-    };
-    setReviews(prev => [newRev, ...prev]);
-    showToast('دیدگاه شما ارسال شد و پس از تایید مسئول فنی منتشر خواهد شد.');
-  };
-
-  // Prescription Submission
-  const handlePrescriptionSubmit = (pres: PrescriptionRequest) => {
-    setPrescriptions(prev => [pres, ...prev]);
-  };
-
-  // Admin CRUD for products
+  // Admin Product CRUD
   const handleAddProduct = (newProd: Product) => {
-    setProducts(prev => [newProd, ...prev]);
-    showToast(`داروی جدید «${newProd.name}» با موفقیت به انبار داروخانه اضافه شد.`);
+    setProducts((prev) => [newProd, ...prev]);
+    showToast(`محصول «${newProd.name}» به فروشگاه اضافه شد.`);
   };
 
   const handleUpdateProduct = (updated: Product) => {
-    setProducts(prev => prev.map(p => p.id === updated.id ? updated : p));
+    setProducts((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+    showToast(`تغییرات «${updated.name}» ذخیره شد.`);
   };
 
   const handleDeleteProduct = (productId: string) => {
-    setProducts(prev => prev.filter(p => p.id !== productId));
-    showToast('کالای مورد نظر از انبار حذف گردید.');
+    setProducts((prev) => prev.filter((p) => p.id !== productId));
+    showToast('محصول از انبار داروخانه حذف شد.');
   };
 
-  // Admin Order update
-  const handleUpdateOrderStatus = (orderId: string, status: any, trackingCode?: string) => {
-    setOrders(prev => prev.map(ord => {
-      if (ord.id === orderId) {
-        return {
-          ...ord,
-          status,
-          ...(trackingCode !== undefined ? { shippingTrackingCode: trackingCode } : {})
-        };
-      }
-      return ord;
-    }));
-    showToast('وضعیت سفارش بروزرسانی شد.');
+  // Admin Order Update (restores stock if transitioning to 'canceled')
+  const handleUpdateOrder = (
+    orderId: string,
+    updates: Partial<Pick<Order, 'status' | 'shippingTrackingCode' | 'adminNotes'>>
+  ) => {
+    const target = orders.find((o) => o.id === orderId);
+    if (target && updates.status === 'canceled' && target.status !== 'canceled') {
+      setProducts((prev) =>
+        prev.map((prod) => {
+          const item = target.items.find((i) => i.productId === prod.id);
+          return item ? { ...prod, stock: prod.stock + item.quantity } : prod;
+        })
+      );
+    }
+
+    setOrders((prev) =>
+      prev.map((ord) => (ord.id === orderId ? { ...ord, ...updates } : ord))
+    );
+    showToast('اطلاعات سفارش بروزرسانی شد.');
   };
 
-  // Admin Review actions
-  const handleApproveReview = (reviewId: string) => {
-    setReviews(prev => prev.map(r => r.id === reviewId ? { ...r, isApproved: true } : r));
-    showToast('دیدگاه با موفقیت تایید و در سایت منتشر شد.');
+  // Admin Review Handlers
+  const handleApproveReview = (reviewId: string, approved: boolean) => {
+    setReviews((prev) =>
+      prev.map((r) => (r.id === reviewId ? { ...r, isApproved: approved } : r))
+    );
+    showToast(approved ? 'دیدگاه تایید و در صفحه محصول منتشر شد.' : 'نمایش دیدگاه متوقف شد.');
   };
 
-  const handleRejectReview = (reviewId: string) => {
-    setReviews(prev => prev.filter(r => r.id !== reviewId));
+  const handleDeleteReview = (reviewId: string) => {
+    setReviews((prev) => prev.filter((r) => r.id !== reviewId));
     showToast('دیدگاه حذف شد.');
   };
 
   const handleReplyReview = (reviewId: string, reply: string) => {
-    setReviews(prev => prev.map(r => r.id === reviewId ? { ...r, adminReply: reply } : r));
-    showToast('پاسخ داروساز ثبت گردید.');
+    setReviews((prev) =>
+      prev.map((r) => (r.id === reviewId ? { ...r, adminReply: reply } : r))
+    );
+    showToast('پاسخ داروساز ذخیره شد.');
   };
 
-  const handleUpdatePrescription = (presId: string, status: any, note?: string) => {
-    setPrescriptions(prev => prev.map(p => {
-      if (p.id === presId) {
-        return { ...p, status, ...(note ? { pharmacistNotes: note } : {}) };
-      }
-      return p;
-    }));
-    showToast('وضعیت نسخه بیمار به روزرسانی شد.');
+  // Admin Prescription Handler
+  const handleUpdatePrescription = (
+    presId: string,
+    updates: Partial<Pick<PrescriptionRequest, 'status' | 'pharmacistNotes' | 'estimatedPrice'>>
+  ) => {
+    setPrescriptions((prev) =>
+      prev.map((p) => (p.id === presId ? { ...p, ...updates } : p))
+    );
+    showToast('نتیجه بررسی نسخه ثبت شد.');
   };
 
-  // Filtered & Sorted products for storefront
-  const displayProducts = products
-    .filter(p => {
-      const matchCategory = activeCategory === 'all' || p.category === activeCategory;
-      const matchSearch = searchQuery.trim() === '' || 
-        p.name.includes(searchQuery) || 
-        p.englishName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        p.brand.includes(searchQuery) ||
-        p.ircCode.includes(searchQuery);
-      const matchStock = !onlyInStock || p.stock > 0;
-      const matchSpecial = !onlySpecialOffers || !!p.discountPrice;
-      return matchCategory && matchSearch && matchStock && matchSpecial;
-    })
-    .sort((a, b) => {
-      if (sortBy === 'cheap') {
-        return (a.discountPrice || a.price) - (b.discountPrice || b.price);
-      }
-      if (sortBy === 'expensive') {
-        return (b.discountPrice || b.price) - (a.discountPrice || a.price);
-      }
-      if (sortBy === 'rating') {
-        return b.rating - a.rating;
-      }
-      // default: popular
-      return (b.reviewCount || 0) - (a.reviewCount || 0);
-    });
+  // Admin Coupon Handlers
+  const handleAddCoupon = (cpn: Coupon) => {
+    setCoupons((prev) => [cpn, ...prev]);
+    showToast(`کد تخفیف ${cpn.code} ایجاد شد.`);
+  };
 
-  const specialOffers = products.filter(p => p.discountPrice && p.stock > 0);
-  const cartTotalAmount = cart.reduce((sum, item) => sum + (item.product.discountPrice || item.product.price) * item.quantity, 0);
+  const handleToggleCoupon = (couponId: string) => {
+    setCoupons((prev) =>
+      prev.map((c) => (c.id === couponId ? { ...c, isActive: !c.isActive } : c))
+    );
+  };
+
+  const handleDeleteCoupon = (couponId: string) => {
+    setCoupons((prev) => prev.filter((c) => c.id !== couponId));
+    showToast('کد تخفیف حذف شد.');
+  };
+
+  // Storefront visible products
+  const visibleProducts = useMemo(
+    () => products.filter((p) => p.isActive !== false),
+    [products]
+  );
+
+  const displayProducts = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return visibleProducts
+      .filter((p) => {
+        const matchCategory = activeCategory === 'all' || p.category === activeCategory;
+        const matchSearch =
+          !q ||
+          p.name.toLowerCase().includes(q) ||
+          p.englishName.toLowerCase().includes(q) ||
+          p.brand.toLowerCase().includes(q) ||
+          p.ircCode.includes(q);
+        const matchStock = !onlyInStock || p.stock > 0;
+        const matchSpecial =
+          !onlySpecialOffers || Boolean(p.discountPrice && p.discountPrice < p.price);
+        const matchWish = !onlyWishlist || wishlist.includes(p.id);
+        return matchCategory && matchSearch && matchStock && matchSpecial && matchWish;
+      })
+      .sort((a, b) => {
+        if (sortBy === 'cheap') {
+          return (a.discountPrice || a.price) - (b.discountPrice || b.price);
+        }
+        if (sortBy === 'expensive') {
+          return (b.discountPrice || b.price) - (a.discountPrice || a.price);
+        }
+        if (sortBy === 'rating') {
+          return b.rating - a.rating;
+        }
+        return (b.reviewCount || 0) - (a.reviewCount || 0);
+      });
+  }, [
+    visibleProducts,
+    activeCategory,
+    searchQuery,
+    onlyInStock,
+    onlySpecialOffers,
+    onlyWishlist,
+    wishlist,
+    sortBy,
+  ]);
+
+  const specialOffers = useMemo(
+    () =>
+      visibleProducts.filter(
+        (p) => (p.isSpecialOffer || (p.discountPrice && p.discountPrice < p.price)) && p.stock > 0
+      ),
+    [visibleProducts]
+  );
+
+  const spotlightProduct = specialOffers[0] || visibleProducts[0] || null;
+  const cartQuantityMap = useMemo(() => {
+    const map = new Map<string, number>();
+    cart.forEach((item) => map.set(item.product.id, item.quantity));
+    return map;
+  }, [cart]);
+
+  const pendingAdminActions = useMemo(() => {
+    const pendingOrd = orders.filter((o) => o.status === 'paid' || o.status === 'preparing').length;
+    const pendingRx = prescriptions.filter((p) => p.status === 'pending_review').length;
+    const pendingRev = reviews.filter((r) => !r.isApproved).length;
+    return pendingOrd + pendingRx + pendingRev;
+  }, [orders, prescriptions, reviews]);
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 font-['Vazirmatn'] text-slate-800" dir="rtl">
-      
-      {/* Toast Notification */}
+    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900" dir="rtl">
+      {/* Subtle Live Toast */}
       {toastMessage && (
-        <div className="fixed bottom-5 left-5 z-50 bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-xl flex items-center gap-2 text-xs font-semibold animate-in slide-in-from-bottom duration-300 border border-slate-700">
-          <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-5 left-5 z-50 bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-xl flex items-center gap-2 text-xs font-semibold border border-slate-700"
+        >
+          <CheckCircle2 className="w-4 h-4 text-teal-400 shrink-0" />
           <span>{toastMessage}</span>
         </div>
       )}
 
-      {/* Main Header */}
+      {/* Header */}
       <Header
+        settings={settings}
         cartCount={cart.reduce((s, i) => s + i.quantity, 0)}
-        cartTotal={cartTotalAmount}
+        wishlistCount={wishlist.length}
+        onlyWishlist={onlyWishlist}
+        onToggleWishlistFilter={() => {
+          setOnlyWishlist((w) => !w);
+          if (isAdminView) setIsAdminView(false);
+          document.getElementById('catalog')?.scrollIntoView({ behavior: 'smooth' });
+        }}
         onOpenCart={() => setIsCartOpen(true)}
         onOpenPrescription={() => setIsPrescriptionOpen(true)}
-        onOpenBackendDoc={() => setIsBackendDocOpen(true)}
+        onOpenTracking={() => setIsTrackingOpen(true)}
         onOpenAuth={() => setIsAuthOpen(true)}
         user={user}
-        onLogout={() => setUser(null)}
         activeCategory={activeCategory}
         onSelectCategory={(catId) => {
           setActiveCategory(catId);
+          setOnlyWishlist(false);
           if (isAdminView) setIsAdminView(false);
         }}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
-        products={products}
+        products={visibleProducts}
         onSelectProduct={(p) => setSelectedProduct(p)}
         isAdminView={isAdminView}
-        onToggleAdminView={() => setIsAdminView(!isAdminView)}
+        onToggleAdminView={() => setIsAdminView((v) => !v)}
+        pendingAdminActions={pendingAdminActions}
       />
 
-      {/* VIEW 1: ADMIN PANEL */}
       {isAdminView ? (
         <main className="flex-1">
           <AdminPanel
@@ -319,261 +448,325 @@ export default function App() {
             onUpdateProduct={handleUpdateProduct}
             onDeleteProduct={handleDeleteProduct}
             orders={orders}
-            onUpdateOrderStatus={handleUpdateOrderStatus}
+            onUpdateOrder={handleUpdateOrder}
             reviews={reviews}
             onApproveReview={handleApproveReview}
-            onRejectReview={handleRejectReview}
+            onDeleteReview={handleDeleteReview}
             onReplyReview={handleReplyReview}
             prescriptions={prescriptions}
-            onUpdatePrescriptionStatus={handleUpdatePrescription}
+            onUpdatePrescription={handleUpdatePrescription}
+            coupons={coupons}
+            onAddCoupon={handleAddCoupon}
+            onToggleCoupon={handleToggleCoupon}
+            onDeleteCoupon={handleDeleteCoupon}
+            settings={settings}
+            onUpdateSettings={(next) => {
+              setSettings(next);
+              showToast('تنظیمات داروخانه ذخیره شد.');
+            }}
+            onImportBackup={(data) => {
+              if (data.products) setProducts(data.products);
+              if (data.orders) setOrders(data.orders);
+              if (data.reviews) setReviews(data.reviews);
+              if (data.prescriptions) setPrescriptions(data.prescriptions);
+              if (data.coupons) setCoupons(data.coupons);
+              if (data.settings) setSettings(data.settings);
+              showToast('اطلاعات داروخانه از فایل پشتیبان بازیابی شد.');
+            }}
+            onResetDemoData={() => {
+              setProducts(INITIAL_PRODUCTS);
+              setOrders(INITIAL_ORDERS);
+              setReviews(INITIAL_REVIEWS);
+              setPrescriptions(INITIAL_PRESCRIPTIONS);
+              setCoupons(INITIAL_COUPONS);
+              setSettings(INITIAL_STORE_SETTINGS);
+              setCart([]);
+              showToast('اطلاعات فروشگاه به حالت پیش‌فرض بازنشانی شد.');
+            }}
             onSwitchToStore={() => setIsAdminView(false)}
           />
         </main>
       ) : (
-        /* VIEW 2: CUSTOMER STOREFRONT */
         <main className="flex-1 pb-16">
-          
-          {/* Hero Section */}
-          <section className="bg-gradient-to-b from-emerald-800 via-teal-900 to-slate-900 text-white py-12 px-4 relative overflow-hidden">
-            {/* Background pattern */}
-            <div className="absolute inset-0 opacity-10 bg-[radial-gradient(#ffffff_1px,transparent_1px)] [background-size:16px_16px]" />
-            
-            <div className="max-w-7xl mx-auto relative z-10">
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-                
-                {/* Hero text */}
-                <div className="lg:col-span-7 space-y-4 text-right">
-                  <div className="inline-flex items-center gap-2 bg-emerald-700/60 border border-emerald-500/40 text-emerald-200 px-3 py-1 rounded-xl text-xs font-semibold">
-                    <ShieldCheck className="w-4 h-4 text-emerald-300" />
-                    <span>داروخانه آنلاین سلامت با نظارت رسمی سازمان غذا و دارو (IRC)</span>
-                  </div>
-
-                  <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black leading-tight tracking-tight text-white">
-                    خرید آسان مکمل‌های غذایی، ورزشی و فرآورده‌های سلامت‌محور
-                  </h1>
-
-                  <p className="text-xs sm:text-sm text-emerald-100/90 leading-relaxed max-w-2xl">
-                    تضمین ۱۰۰٪ اصالت دارو و مکمل با قابلیت استعلام کد IRC، مشاوره تخصصی رایگان با دکتر داروساز، تحویل فوری ۲ ساعته در تهران با الوپیک و ارسال پستی سراسری به تمام نقاط ایران.
-                  </p>
-
-                  <div className="flex flex-wrap items-center gap-3 pt-2">
-                    <button
-                      onClick={() => {
-                        const el = document.getElementById('catalog');
-                        el?.scrollIntoView({ behavior: 'smooth' });
-                      }}
-                      className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black px-6 py-3 rounded-xl text-xs shadow-lg shadow-emerald-500/30 transition-all cursor-pointer"
-                    >
-                      مشاهده کاتالوگ و خرید مکمل‌ها
-                    </button>
-
-                    <button
-                      onClick={() => setIsPrescriptionOpen(true)}
-                      className="bg-white/10 hover:bg-white/20 text-white border border-white/20 font-bold px-5 py-3 rounded-xl text-xs flex items-center gap-2 transition-all cursor-pointer backdrop-blur-xs"
-                    >
-                      <FileText className="w-4 h-4 text-amber-300" />
-                      <span>ارسال نسخه پزشک</span>
-                    </button>
-
-                    <button
-                      onClick={() => setIsBackendDocOpen(true)}
-                      className="bg-indigo-600/40 hover:bg-indigo-600/60 text-indigo-200 border border-indigo-400/30 font-medium px-4 py-3 rounded-xl text-xs transition-all cursor-pointer"
-                    >
-                      مشاهده راهنمای رفع باگ بک‌اند FastAPI
-                    </button>
-                  </div>
+          {/* Clean, Calm Modern Clinical Hero */}
+          <section className="bg-gradient-to-b from-teal-50/80 via-white to-slate-50 border-b border-slate-200/70 py-8 sm:py-12 px-4">
+            <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+              <div className="lg:col-span-7 space-y-4">
+                <div className="inline-flex items-center gap-2 bg-white border border-teal-200/80 text-teal-800 px-3 py-1 rounded-full text-xs font-semibold shadow-2xs">
+                  <ShieldCheck className="w-4 h-4 text-teal-600" />
+                  <span>داروخانه رسمی با نظارت مستقیم دکتر داروساز و استعلام کد IRC</span>
                 </div>
 
-                {/* Hero Featured Card */}
+                <h1 className="text-2xl sm:text-4xl font-black leading-tight text-slate-900">
+                  سفارش آنلاین مکمل، محصولات مراقبتی و داروهای بدون نسخه
+                </h1>
+
+                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed max-w-2xl">
+                  تمامی اقلام مستقیماً از قفسه داروخانه با تاریخ انقضای معتبر، برچسب اصالت سازمان
+                  غذا و دارو و بسته‌بندی ایمن ارسال می‌شوند. امکان ثبت نسخه الکترونیک تامین اجتماعی
+                  و سلامت نیز فراهم است.
+                </p>
+
+                <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      document.getElementById('catalog')?.scrollIntoView({ behavior: 'smooth' })
+                    }
+                    className="bg-teal-600 hover:bg-teal-700 text-white font-bold px-5 py-3 rounded-xl text-xs shadow-sm transition-colors cursor-pointer inline-flex items-center gap-1.5"
+                  >
+                    <span>مشاهده محصولات داروخانه</span>
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setIsPrescriptionOpen(true)}
+                    className="bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 font-bold px-5 py-3 rounded-xl text-xs inline-flex items-center gap-2 transition-colors cursor-pointer shadow-2xs"
+                  >
+                    <FileText className="w-4 h-4 text-teal-600" />
+                    <span>ارسال نسخه پزشک</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setIsTrackingOpen(true)}
+                    className="bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 font-semibold px-4 py-3 rounded-xl text-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <PackageSearch className="w-4 h-4 text-slate-500" />
+                    <span>پیگیری سفارش</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Clean Spotlight Card */}
+              {spotlightProduct && (
                 <div className="lg:col-span-5">
-                  <div className="bg-white/10 backdrop-blur-md border border-white/20 rounded-3xl p-5 text-white shadow-2xl relative">
-                    <div className="flex items-center justify-between text-xs mb-3 text-emerald-200">
-                      <span className="flex items-center gap-1 font-bold">
-                        <Flame className="w-4 h-4 text-amber-400" />
-                        پیشنهاد ویژه روز داروخانه
+                  <div
+                    onClick={() => setSelectedProduct(spotlightProduct)}
+                    className="bg-white rounded-3xl border border-slate-200/90 p-5 shadow-md shadow-slate-200/50 hover:border-teal-300 transition-all cursor-pointer"
+                  >
+                    <div className="flex items-center justify-between text-xs mb-3">
+                      <span className="inline-flex items-center gap-1.5 font-bold text-teal-700">
+                        <Sparkles className="w-4 h-4" />
+                        <span>پیشنهاد منتخب داروساز</span>
                       </span>
-                      <span className="bg-rose-500 text-white font-black px-2 py-0.5 rounded-lg text-[11px]">
-                        ۱۵٪ تخفیف
-                      </span>
+                      {calculateDiscountPercent(
+                        spotlightProduct.price,
+                        spotlightProduct.discountPrice
+                      ) > 0 && (
+                        <span className="bg-rose-50 text-rose-600 border border-rose-200 font-bold px-2.5 py-0.5 rounded-full text-[11px]">
+                          {toPersianDigits(
+                            calculateDiscountPercent(
+                              spotlightProduct.price,
+                              spotlightProduct.discountPrice
+                            )
+                          )}
+                          ٪ تخفیف ویژه
+                        </span>
+                      )}
                     </div>
 
                     <div className="flex gap-4 items-center">
                       <img
-                        src="https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=600&auto=format&fit=crop&q=80"
-                        alt="فارماتون اورجینال"
-                        className="w-24 h-24 rounded-2xl object-cover border border-white/20 shrink-0"
+                        src={spotlightProduct.image}
+                        alt={spotlightProduct.name}
+                        className="w-24 h-24 rounded-2xl object-cover border border-slate-100 shrink-0 bg-slate-50"
                       />
-                      <div className="space-y-1">
-                        <h3 className="font-extrabold text-sm text-white">کپسول مولتی ویتامین فارماتون اورجینال</h3>
-                        <p className="text-[11px] text-emerald-100 line-clamp-2">
-                          حاوی جینسنگ G115 جهت رفع خستگی مفرط و افزایش تمرکز
-                        </p>
-                        <div className="flex items-center gap-2 pt-1">
-                          <span className="text-xs text-slate-300 line-through">۱,۸۵۰,۰۰۰</span>
-                          <span className="text-sm font-black text-amber-300">۱,۶۹۰,۰۰۰ تومان</span>
+                      <div className="space-y-1.5 min-w-0">
+                        <span className="text-[11px] text-teal-700 font-semibold block">
+                          {spotlightProduct.brand}
+                        </span>
+                        <h2 className="font-extrabold text-sm text-slate-900 line-clamp-2">
+                          {spotlightProduct.name}
+                        </h2>
+                        <div className="flex items-center gap-2 pt-0.5">
+                          {spotlightProduct.discountPrice && (
+                            <span className="text-xs text-slate-400 line-through">
+                              {formatPrice(spotlightProduct.price)}
+                            </span>
+                          )}
+                          <span className="text-sm font-black text-teal-700">
+                            {formatPrice(
+                              spotlightProduct.discountPrice || spotlightProduct.price
+                            )}
+                          </span>
                         </div>
                       </div>
                     </div>
-
-                    <button
-                      onClick={() => {
-                        const pharmaton = products.find(p => p.id === 'prod-1');
-                        if (pharmaton) setSelectedProduct(pharmaton);
-                      }}
-                      className="w-full mt-4 py-2.5 bg-white text-slate-900 rounded-xl text-xs font-bold hover:bg-emerald-50 transition-colors cursor-pointer"
-                    >
-                      بررسی تخصصی و استعلام کد IRC
-                    </button>
                   </div>
                 </div>
-
-              </div>
+              )}
             </div>
           </section>
 
-          {/* 4 Trust Pillars */}
-          <section className="max-w-7xl mx-auto px-4 -mt-6 relative z-20">
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 bg-white p-4 rounded-3xl shadow-xl border border-slate-200/80">
-              <div className="flex items-center gap-3 p-2">
-                <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
+          {/* 4 Clinical Trust Pillars */}
+          <section className="max-w-7xl mx-auto px-4 mt-6">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="bg-white p-3.5 rounded-2xl border border-slate-200/80 flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center shrink-0">
                   <ShieldCheck className="w-5 h-5" />
                 </div>
-                <div className="text-right">
-                  <h4 className="font-bold text-xs text-slate-900">ضمانت اصالت با IRC</h4>
-                  <p className="text-[11px] text-slate-500">پروانه رسمی غذا و دارو</p>
+                <div>
+                  <h3 className="font-bold text-xs text-slate-900">ضمانت اصالت تی‌تک</h3>
+                  <p className="text-[11px] text-slate-500">کد رسمی سازمان غذا و دارو</p>
                 </div>
               </div>
 
-              <div className="flex items-center gap-3 p-2">
-                <div className="w-10 h-10 rounded-2xl bg-teal-50 text-teal-700 flex items-center justify-center shrink-0">
+              <div className="bg-white p-3.5 rounded-2xl border border-slate-200/80 flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-sky-50 text-sky-700 flex items-center justify-center shrink-0">
                   <Truck className="w-5 h-5" />
                 </div>
-                <div className="text-right">
-                  <h4 className="font-bold text-xs text-slate-900">ارسال با الوپیک و پست</h4>
-                  <p className="text-[11px] text-slate-500">تحویل ۲ ساعته در تهران</p>
+                <div>
+                  <h3 className="font-bold text-xs text-slate-900">ارسال سریع و ایمن</h3>
+                  <p className="text-[11px] text-slate-500">پیک فوری تهران و پست سراسری</p>
                 </div>
               </div>
 
-              <div className="flex items-center gap-3 p-2">
-                <div className="w-10 h-10 rounded-2xl bg-amber-50 text-amber-700 flex items-center justify-center shrink-0">
+              <div className="bg-white p-3.5 rounded-2xl border border-slate-200/80 flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
                   <PhoneCall className="w-5 h-5" />
                 </div>
-                <div className="text-right">
-                  <h4 className="font-bold text-xs text-slate-900">مشاوره با داروساز</h4>
-                  <p className="text-[11px] text-slate-500">پاسخگویی رایگان شبانه‌روزی</p>
+                <div>
+                  <h3 className="font-bold text-xs text-slate-900">مشاوره رایگان دارویی</h3>
+                  <p className="text-[11px] text-slate-500">پاسخگویی مستقیم دکتر داروساز</p>
                 </div>
               </div>
 
-              <div className="flex items-center gap-3 p-2">
-                <div className="w-10 h-10 rounded-2xl bg-indigo-50 text-indigo-700 flex items-center justify-center shrink-0">
+              <div className="bg-white p-3.5 rounded-2xl border border-slate-200/80 flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center shrink-0">
                   <Award className="w-5 h-5" />
                 </div>
-                <div className="text-right">
-                  <h4 className="font-bold text-xs text-slate-900">درگاه امن شاپرک</h4>
-                  <p className="text-[11px] text-slate-500">زرین‌پال و بانک‌های عضو شتاب</p>
+                <div>
+                  <h3 className="font-bold text-xs text-slate-900">پذیرش نسخه بیمه</h3>
+                  <p className="text-[11px] text-slate-500">تامین اجتماعی و بیمه سلامت</p>
                 </div>
               </div>
             </div>
           </section>
 
-          {/* Special Offers Section */}
-          {specialOffers.length > 0 && (
-            <section className="max-w-7xl mx-auto px-4 mt-12">
-              <div className="flex items-center justify-between mb-4">
-                <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center">
-                    <Flame className="w-5 h-5" />
+          {/* Special Offers Strip (shown when viewing 'all' without active search) */}
+          {specialOffers.length > 0 &&
+            activeCategory === 'all' &&
+            !searchQuery.trim() &&
+            !onlyWishlist && (
+              <section className="max-w-7xl mx-auto px-4 mt-10">
+                <div className="flex items-center justify-between mb-4">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-xl bg-rose-50 text-rose-600 border border-rose-200/70 flex items-center justify-center">
+                      <Flame className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <h2 className="text-sm sm:text-base font-extrabold text-slate-900">
+                        تخفیف‌های منتخب داروخانه
+                      </h2>
+                      <p className="text-[11px] text-slate-500">
+                        مکمل‌ها و محصولات مراقبتی با قیمت ویژه
+                      </p>
+                    </div>
                   </div>
-                  <div>
-                    <h2 className="text-base sm:text-lg font-black text-slate-900">پیشنهادات شگفت‌انگیز داروخانه</h2>
-                    <p className="text-xs text-slate-500">تخفیف‌های ویژه بر روی مکمل‌های منتخب با موجودی محدود</p>
-                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOnlySpecialOffers(true);
+                      document.getElementById('catalog')?.scrollIntoView({ behavior: 'smooth' });
+                    }}
+                    className="text-xs font-bold text-teal-700 hover:text-teal-800 cursor-pointer"
+                  >
+                    مشاهده همه تخفیف‌ها ←
+                  </button>
                 </div>
-              </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-                {specialOffers.slice(0, 4).map((product) => (
-                  <ProductCard
-                    key={product.id}
-                    product={product}
-                    onSelect={(p) => setSelectedProduct(p)}
-                    onAddToCart={(p, e) => handleAddToCart(p, 1, e)}
-                    isAdded={justAddedId === product.id}
-                  />
-                ))}
-              </div>
-            </section>
-          )}
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-4">
+                  {specialOffers.slice(0, 4).map((product) => (
+                    <ProductCard
+                      key={product.id}
+                      product={product}
+                      cartQuantity={cartQuantityMap.get(product.id) || 0}
+                      isWishlisted={wishlist.includes(product.id)}
+                      onToggleWishlist={handleToggleWishlist}
+                      onSelect={(p) => setSelectedProduct(p)}
+                      onAddToCart={(p, e) => handleAddToCart(p, 1, e)}
+                      onUpdateCartQuantity={handleUpdateCartQuantity}
+                    />
+                  ))}
+                </div>
+              </section>
+            )}
 
-          {/* Main Catalog Section */}
-          <section id="catalog" className="max-w-7xl mx-auto px-4 mt-12 space-y-6">
-            
-            {/* Catalog Header & Filters Bar */}
-            <div className="bg-white rounded-3xl border border-slate-200/80 p-5 shadow-2xs space-y-4">
+          {/* Main Product Catalog */}
+          <section id="catalog" className="max-w-7xl mx-auto px-4 mt-10 space-y-5">
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h2 className="text-base sm:text-lg font-black text-slate-900">
-                    کاتالوگ داروها، مکمل‌ها و اقلام بهداشتی
+                  <h2 className="text-sm sm:text-base font-extrabold text-slate-900">
+                    {onlyWishlist
+                      ? 'محصولات منتخب من (علاقه‌مندی‌ها)'
+                      : activeCategory === 'all'
+                      ? 'کاتالوگ محصولات داروخانه'
+                      : CATEGORIES_CONFIG.find((c) => c.id === activeCategory)?.name ||
+                        'محصولات داروخانه'}
                   </h2>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    نمایش {toPersianDigits(displayProducts.length)} محصول استاندارد با کد ثبت رسمی
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    نمایش {toPersianDigits(displayProducts.length)} کالا
+                    {searchQuery.trim() ? ` برای جستجوی «${searchQuery}»` : ''}
                   </p>
                 </div>
 
-                {/* Sorters & Toggles */}
+                {/* Clean Filter Controls */}
                 <div className="flex flex-wrap items-center gap-2 text-xs">
-                  
-                  {/* In-stock toggle */}
-                  <label className="flex items-center gap-1.5 bg-slate-50 hover:bg-slate-100 px-3 py-2 rounded-xl border border-slate-200 cursor-pointer">
+                  <label className="inline-flex items-center gap-1.5 bg-slate-50 hover:bg-slate-100 px-3 py-2 rounded-xl border border-slate-200/80 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={onlyInStock}
                       onChange={(e) => setOnlyInStock(e.target.checked)}
-                      className="rounded text-emerald-600 focus:ring-emerald-500"
                     />
-                    <span className="font-medium text-slate-700">فقط کالاهای موجود</span>
+                    <span className="font-medium text-slate-700">فقط موجود</span>
                   </label>
 
-                  {/* Special offer toggle */}
-                  <label className="flex items-center gap-1.5 bg-slate-50 hover:bg-slate-100 px-3 py-2 rounded-xl border border-slate-200 cursor-pointer">
+                  <label className="inline-flex items-center gap-1.5 bg-slate-50 hover:bg-slate-100 px-3 py-2 rounded-xl border border-slate-200/80 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={onlySpecialOffers}
                       onChange={(e) => setOnlySpecialOffers(e.target.checked)}
-                      className="rounded text-emerald-600 focus:ring-emerald-500"
                     />
-                    <span className="font-medium text-slate-700">تخفیف‌دارها</span>
+                    <span className="font-medium text-slate-700">تخفیف‌دار</span>
                   </label>
 
-                  {/* Sort selector */}
-                  <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-xl">
+                  <div className="inline-flex items-center gap-1.5 bg-slate-50 border border-slate-200/80 px-3 py-1.5 rounded-xl">
                     <ArrowUpDown className="w-3.5 h-3.5 text-slate-400" />
                     <select
+                      aria-label="مرتب‌سازی محصولات"
                       value={sortBy}
                       onChange={(e) => setSortBy(e.target.value as any)}
-                      className="bg-transparent text-xs font-semibold text-slate-700 focus:outline-none"
+                      className="bg-transparent text-xs font-semibold text-slate-700 focus:outline-none cursor-pointer"
                     >
-                      <option value="popular">محبوب‌ترین‌ها</option>
+                      <option value="popular">پرفروش‌ترین</option>
                       <option value="cheap">ارزان‌ترین</option>
                       <option value="expensive">گران‌ترین</option>
-                      <option value="rating">بالاترین امتیاز</option>
+                      <option value="rating">بیشترین امتیاز</option>
                     </select>
                   </div>
                 </div>
               </div>
 
-              {/* Category Pills Slider */}
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 pt-1 no-scrollbar border-t border-slate-100">
+              {/* Category Filter Chips */}
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-3 border-t border-slate-100">
                 {CATEGORIES_CONFIG.map((cat) => {
-                  const isSelected = activeCategory === cat.id;
+                  const isSelected = activeCategory === cat.id && !onlyWishlist;
                   return (
                     <button
                       key={cat.id}
-                      onClick={() => setActiveCategory(cat.id)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap transition-all cursor-pointer ${
+                      type="button"
+                      onClick={() => {
+                        setActiveCategory(cat.id);
+                        setOnlyWishlist(false);
+                      }}
+                      className={`px-3 py-1.5 rounded-xl text-xs whitespace-nowrap transition-colors cursor-pointer ${
                         isSelected
-                          ? 'bg-emerald-600 text-white font-bold shadow-xs'
-                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                          ? 'bg-teal-600 text-white font-bold'
+                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200 font-medium'
                       }`}
                     >
                       {cat.name}
@@ -583,69 +776,75 @@ export default function App() {
               </div>
             </div>
 
-            {/* Products Grid */}
+            {/* Catalog Grid */}
             {displayProducts.length === 0 ? (
-              <div className="bg-white rounded-3xl border border-slate-200 p-12 text-center space-y-3">
-                <div className="w-14 h-14 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
-                  <Search className="w-7 h-7" />
+              <div className="bg-white rounded-2xl border border-slate-200/80 p-12 text-center space-y-3">
+                <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+                  <Search className="w-6 h-6" />
                 </div>
-                <h3 className="font-bold text-sm text-slate-800">هیچ دارویی با این مشخصات یافت نشد!</h3>
+                <h3 className="font-bold text-sm text-slate-800">محصولی با این فیلتر یافت نشد</h3>
                 <p className="text-xs text-slate-500 max-w-sm mx-auto">
-                  فیلترها را تغییر دهید یا نام داروی دیگری را جستجو کنید. همچنین می‌توانید با دکتر داروساز تماس بگیرید.
+                  عبارت جستجو یا فیلترهای انتخابی را تغییر دهید تا همه اقلام داروخانه نمایش داده
+                  شوند.
                 </p>
                 <button
+                  type="button"
                   onClick={() => {
                     setActiveCategory('all');
                     setSearchQuery('');
                     setOnlyInStock(false);
                     setOnlySpecialOffers(false);
+                    setOnlyWishlist(false);
                   }}
-                  className="px-4 py-2 bg-emerald-600 text-white rounded-xl text-xs font-bold"
+                  className="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold cursor-pointer"
                 >
-                  حذف تمام فیلترها
+                  نمایش همه محصولات
                 </button>
               </div>
             ) : (
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-4">
                 {displayProducts.map((product) => (
                   <ProductCard
                     key={product.id}
                     product={product}
+                    cartQuantity={cartQuantityMap.get(product.id) || 0}
+                    isWishlisted={wishlist.includes(product.id)}
+                    onToggleWishlist={handleToggleWishlist}
                     onSelect={(p) => setSelectedProduct(p)}
                     onAddToCart={(p, e) => handleAddToCart(p, 1, e)}
-                    isAdded={justAddedId === product.id}
+                    onUpdateCartQuantity={handleUpdateCartQuantity}
                   />
                 ))}
               </div>
             )}
-
           </section>
 
-          {/* Prescription Consultation Banner */}
-          <section className="max-w-7xl mx-auto px-4 mt-14">
-            <div className="bg-gradient-to-r from-amber-700 via-yellow-800 to-amber-900 rounded-3xl p-6 sm:p-8 text-white shadow-xl flex flex-wrap items-center justify-between gap-6">
+          {/* Clean Clinical Prescription Banner */}
+          <section className="max-w-7xl mx-auto px-4 mt-12">
+            <div className="bg-teal-900 rounded-3xl p-6 sm:p-8 text-white flex flex-wrap items-center justify-between gap-6">
               <div className="space-y-2 max-w-xl">
-                <div className="inline-flex items-center gap-1.5 bg-black/20 px-3 py-1 rounded-lg text-xs font-semibold text-amber-200">
-                  <FileText className="w-4 h-4" />
-                  <span>پذیرش نسخه الکترونیک تامین اجتماعی و سلامت</span>
-                </div>
-                <h3 className="text-lg sm:text-2xl font-black">
-                  نسخه کاغذی یا الکترونیک پزشک دارید؟
-                </h3>
-                <p className="text-xs sm:text-sm text-amber-100/90 leading-relaxed">
-                  تصویر نسخه یا کد پیگیری خود را ارسال کنید تا داروساز داروخانه پس از استعلام موجودی و محاسبات بیمه، داروها را با پیک فوری برای شما ارسال نماید.
+                <span className="inline-flex items-center gap-1.5 bg-white/10 text-teal-200 px-3 py-1 rounded-full text-xs font-semibold">
+                  <FileText className="w-3.5 h-3.5" />
+                  <span>خدمات آنلاین نسخه الکترونیک و کاغذی</span>
+                </span>
+                <h2 className="text-lg sm:text-2xl font-black">
+                  نسخه پزشک دارید؟ آنلاین ثبت کنید و درب منزل تحویل بگیرید
+                </h2>
+                <p className="text-xs sm:text-sm text-teal-100/90 leading-relaxed">
+                  کد رهگیری نسخه الکترونیک یا تصویر نسخه کاغذی خود را ارسال کنید تا دکتر داروساز پس
+                  از استعلام بیمه، سهم قابل پرداخت را در سامانه ثبت نماید.
                 </p>
               </div>
 
               <button
+                type="button"
                 onClick={() => setIsPrescriptionOpen(true)}
-                className="bg-white hover:bg-amber-50 text-slate-900 font-extrabold px-6 py-3.5 rounded-2xl text-xs shadow-lg transition-all cursor-pointer whitespace-nowrap"
+                className="bg-white hover:bg-teal-50 text-teal-950 font-extrabold px-6 py-3.5 rounded-xl text-xs shadow-sm transition-colors cursor-pointer whitespace-nowrap"
               >
                 ثبت آنلاین نسخه پزشک
               </button>
             </div>
           </section>
-
         </main>
       )}
 
@@ -654,16 +853,34 @@ export default function App() {
         product={selectedProduct}
         onClose={() => setSelectedProduct(null)}
         onAddToCart={handleAddToCart}
+        isWishlisted={selectedProduct ? wishlist.includes(selectedProduct.id) : false}
+        onToggleWishlist={(id) => handleToggleWishlist(id)}
+        onOpenPrescription={() => setIsPrescriptionOpen(true)}
         reviews={reviews}
-        onSubmitReview={handleReviewSubmit}
+        onSubmitReview={(productId, rating, comment, name) => {
+          const newRev: Review = {
+            id: `rev-${Date.now()}`,
+            productId,
+            userName: name,
+            userPhoneMasked: '۰۹۱۲***۰۰۰۰',
+            rating,
+            comment,
+            date: 'لحظاتی پیش',
+            isApproved: false,
+            purchaseVerified: Boolean(user),
+          };
+          setReviews((prev) => [newRev, ...prev]);
+          showToast('دیدگاه شما ثبت شد و پس از تایید داروساز منتشر می‌شود.');
+        }}
       />
 
       <CartDrawer
         isOpen={isCartOpen}
         onClose={() => setIsCartOpen(false)}
         cart={cart}
-        onUpdateQuantity={handleUpdateCartQuantity}
-        onRemoveItem={handleRemoveCartItem}
+        freeShippingThreshold={settings.freeShippingThreshold}
+        onUpdateQuantity={(id, delta) => handleUpdateCartQuantity(id, delta)}
+        onClearCart={() => setCart([])}
         onProceedToCheckout={() => setIsCheckoutOpen(true)}
       />
 
@@ -671,14 +888,29 @@ export default function App() {
         isOpen={isCheckoutOpen}
         onClose={() => setIsCheckoutOpen(false)}
         cart={cart}
-        onOrderCreated={(newOrd) => setOrders(prev => [newOrd, ...prev])}
-        onClearCart={handleClearCart}
+        coupons={coupons}
+        freeShippingThreshold={settings.freeShippingThreshold}
+        user={user}
+        onOrderCreated={handleOrderCreated}
+        onClearCart={() => setCart([])}
+        onOpenTracking={() => setIsTrackingOpen(true)}
       />
 
       <PrescriptionUploadModal
         isOpen={isPrescriptionOpen}
         onClose={() => setIsPrescriptionOpen(false)}
-        onSubmitPrescription={handlePrescriptionSubmit}
+        onSubmitPrescription={(pres) => {
+          setPrescriptions((prev) => [pres, ...prev]);
+          showToast(`نسخه ${pres.trackingCode} با موفقیت ثبت شد.`);
+        }}
+        onOpenTracking={() => setIsTrackingOpen(true)}
+      />
+
+      <OrderTrackingModal
+        isOpen={isTrackingOpen}
+        onClose={() => setIsTrackingOpen(false)}
+        orders={orders}
+        prescriptions={prescriptions}
       />
 
       <OtpAuthModal
@@ -687,25 +919,26 @@ export default function App() {
         currentUser={user}
         onLoginSuccess={(loggedUser) => {
           setUser(loggedUser);
-          showToast(`خوش‌آمدید ${loggedUser.name}!`);
+          showToast(`خوش آمدید، ${loggedUser.name}`);
         }}
         onLogout={() => {
           setUser(null);
           showToast('از حساب کاربری خارج شدید.');
         }}
+        onOpenTracking={() => setIsTrackingOpen(true)}
+        onSwitchToAdmin={() => setIsAdminView(true)}
       />
 
-      <FastApiHelperModal
-        isOpen={isBackendDocOpen}
-        onClose={() => setIsBackendDocOpen(false)}
-      />
-
-      {/* Footer */}
       <Footer
+        settings={settings}
         onOpenPrescription={() => setIsPrescriptionOpen(true)}
-        onOpenBackendDoc={() => setIsBackendDocOpen(true)}
+        onOpenTracking={() => setIsTrackingOpen(true)}
+        onSelectCategory={(cat: ProductCategory | 'all') => {
+          setActiveCategory(cat);
+          setOnlyWishlist(false);
+          if (isAdminView) setIsAdminView(false);
+        }}
       />
-
     </div>
   );
 }
